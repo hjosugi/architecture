@@ -26,7 +26,7 @@ UseCaseは利用者の目的を表す名前。Serviceは公開窓口や技術的
 | 存在しない注文 | HTTP 404 / `unknown_order` | IDが存在しない限り同じ結果 |
 | 記帳した後、注文更新前にDB例外 | 未コミット変更をロールバック | 再送で計1件。Pythonの障害注入で残高側も検査 |
 
-返金額はすべてJPYの整数。24時間は注文時刻からの経過時間で、営業日の区切りは使わない。ここでの返金は自社ストアクレジット。同じDBで確定できる。カード会社の処理を組み込む場合、先方の記帳後に応答が失われるので、返金依頼額と安定した返金キーを先に保存し、同じ依頼を照会・再送する必要がある。受領確認前に返金済みを表示するのは誤りになる。[Java](../java/README.md)・[Python](../python/README.md)・[Next.js](../typescript/README.md)・[決済APIの冪等性の例](https://docs.stripe.com/api/idempotent_requests)
+返金額はすべてJPYの整数。24時間は注文時刻からの経過時間で、営業日の区切りは使わない。ここでの返金は自社ストアクレジット。同じDBで確定できる。カード会社の処理を組み込む場合、先方の記帳後に応答が失われるので、返金依頼額と安定した返金キーを先に保存し、同じ依頼を照会・再送する必要がある。受領確認前に返金済みを表示するのは誤りになる。[Java](languages/java.md)・[Python](languages/python.md)・[Next.js](languages/typescript.md)・[決済APIの冪等性の例](https://docs.stripe.com/api/idempotent_requests)
 
 ## 関数型の道具をどう読むか
 
@@ -61,4 +61,4 @@ UseCaseは利用者の目的を表す名前。Serviceは公開窓口や技術的
 
 ## 追加で試すならモデルベースのAPIテスト
 
-「同じ注文への返金は最大1回」「完了した要求の再送は当初の金額を返す」を参照モデルにする。ICST 2026のIcePickはTLA+・TLCでモデルの到達状態を探索し、Glacierの実行可能な契約でAPIの応答を検査した。評価はEvoMasterベンチマーク上であり、モデルの範囲・状態数が実務のコストを左右する。この教材ではPython標準ライブラリで54個の短い操作履歴を全列挙し、実SQLiteとの不一致を検出する。正式なモデル検査と比べる出発点になる。[ICSTの発表](https://conf.researchr.org/details/icst-2026/icst-2026-research/43/Systematic-API-Testing-Through-Model-Checking-and-Executable-Contracts)・[実行できるテスト](../python/api/tests/test_cancellation_sequences.py)
+「同じ注文への返金は最大1回」「完了した要求の再送は当初の金額を返す」を参照モデルにする。ICST 2026のIcePickはTLA+・TLCでモデルの到達状態を探索し、Glacierの実行可能な契約でAPIの応答を検査した。評価はEvoMasterベンチマーク上であり、モデルの範囲・状態数が実務のコストを左右する。この教材ではPython標準ライブラリで54個の短い操作履歴を全列挙し、実SQLiteとの不一致を検出する。正式なモデル検査と比べる出発点になる。[ICSTの発表](https://conf.researchr.org/details/icst-2026/icst-2026-research/43/Systematic-API-Testing-Through-Model-Checking-and-Executable-Contracts)・[実行できるテスト](https://github.com/hjosugi/architecture/blob/main/python/api/tests/test_cancellation_sequences.py)

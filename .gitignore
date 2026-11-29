@@ -11,3 +11,5 @@ build/
 next-env.d.ts
 *.tsbuildinfo
 public-site/
+site/
+result

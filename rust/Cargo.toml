@@ -1,0 +1,16 @@
+[package]
+name = "designs"
+version = "0.1.0"
+edition = "2021"
+description = "Pure Functional Core for the application-design lab"
+license = "MIT"
+
+[dependencies]
+
+[[bin]]
+name = "designs"
+path = "src/main.rs"
+
+[lib]
+name = "designs"
+path = "src/lib.rs"

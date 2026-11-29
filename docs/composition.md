@@ -34,7 +34,7 @@
 
 呼び出し側が今すぐ答えを必要とする場合は、同じプロセスの公開Serviceを直接呼べる。Javaのpackage-privateは**同じパッケージ**だけからアクセスできる。子パッケージも別パッケージなので、`orders`から`orders.internal`のpackage-private型を直接参照する設計にはできない。ここでは子の実装が親の公開契約を実装する。Spring Modulithでは、ルートの公開型が原則として公開API、サブパッケージが内部となる。例外を公開するときはNamed Interfaceを検討する。[Java言語仕様 §6.6](https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html#jls-6.6)・[Spring Modulithのモジュール](https://docs.spring.io/spring-modulith/reference/fundamentals.html)・[構造検証](https://docs.spring.io/spring-modulith/reference/verification.html)
 
-この実装のcheckoutが直接使えるSpringモジュールは`orders`、`inventory`、`shipping`。決済先は注文の支払いポートの先にあり、通知はcheckoutが発行した事実を購読する。Javaはビルド中に`ApplicationModules.verify()`を実行し、Pythonの静的importテストはreportingから`booking.public`への依存を許可する。[依存宣言](../java/src/main/java/designs/checkout/package-info.java)・[Javaの検証](../java/src/test/java/designs/ModuleTest.java)・[Pythonの検証](../python/api/tests/test_design.py)
+この実装のcheckoutが直接使えるSpringモジュールは`orders`、`inventory`、`shipping`。決済先は注文の支払いポートの先にあり、通知はcheckoutが発行した事実を購読する。Javaはビルド中に`ApplicationModules.verify()`を実行し、Pythonの静的importテストはreportingから`booking.public`への依存を許可する。[依存宣言](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/checkout/package-info.java)・[Javaの検証](https://github.com/hjosugi/architecture/blob/main/java/src/test/java/designs/ModuleTest.java)・[Pythonの検証](https://github.com/hjosugi/architecture/blob/main/python/api/tests/test_design.py)
 
 ## 「決済が返らない」を含めた合成
 
@@ -56,7 +56,7 @@ stateDiagram-v2
 | 支払い成功後、発送予定の保存前に停止 | 注文はPAID、checkoutはAWAITING_PAYMENT | 再開時に支払済み状態から続行し、発送予定・COMPLETE・イベント記録を同時にコミット |
 | 通知・集計の保存後に再配信 | 通知キーまたは適用済みイベントIDが残る | 同じキーへの再適用で二重計上を防ぐ。実メールへの拡張時にはプロバイダー側の冪等性も定める |
 
-ここでの発送は自社DBへの予定登録であり、補償は未履行の在庫引当の解放である。配送業者が実際に出荷した後の取消には、返品・返金など別の業務フローが必要になる。現在の再開は同一PUTまたはresume APIで駆動する。期限切れ引当、自動再試行ジョブ、実決済の照合を追加する場合も、まず状態・キー・再開条件を決める。[オーケストレーター](../java/src/main/java/designs/checkout/CheckoutProcess.java)・[2プロセスの再起動テスト](../qa/checkout_recovery.py)
+ここでの発送は自社DBへの予定登録であり、補償は未履行の在庫引当の解放である。配送業者が実際に出荷した後の取消には、返品・返金など別の業務フローが必要になる。現在の再開は同一PUTまたはresume APIで駆動する。期限切れ引当、自動再試行ジョブ、実決済の照合を追加する場合も、まず状態・キー・再開条件を決める。[オーケストレーター](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/checkout/CheckoutProcess.java)・[2プロセスの再起動テスト](https://github.com/hjosugi/architecture/blob/main/qa/checkout_recovery.py)
 
 ## 循環が見つかったとき
 

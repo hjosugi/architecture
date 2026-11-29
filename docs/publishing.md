@@ -1,23 +1,47 @@
 # 調査サイトを更新する
 
-原稿は各言語のREADMEと `docs/*.md` にある。実装・原稿は `main`、生成した静的HTMLは `gh-pages` のルートに置く。GitHub Pagesの公開元は「Deploy from a branch」→「gh-pages / (root)」。ページ間とCSSのリンクは相対パスを使い、リポジトリ配下でも動作する。[GitHub Pages公式](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+このサイトは [MkDocs](https://www.mkdocs.org/) と [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) で生成する。原稿はリポジトリの Markdown に置き、`main` への push で GitHub Actions が `site/` を作って GitHub Pages に配信する。検索は MkDocs の `search` プラグインが日本語・英語で行う。
 
-Python 3.12とPandoc 3で、リポジトリのルートから以下を実行する。`public-site` にHTML、CSS、`.nojekyll`ができる。ローカルで開くには `http://127.0.0.1:8000` にアクセスする。公開する対象は読み物と実装へのリンク。Spring、FastAPI、決済シミュレーターはローカル実験として動作する。
+## 原稿の置き場所
+
+| 原稿 | 役割 |
+| --- | --- |
+| `README.md` | サイトのホーム。ビルド時に `docs/index.md` へ変換する |
+| `docs/*.md` | アプリケーション設計の記事 |
+| `docs/fcis/*.md` | Functional Core / Imperative Shell と Functional DDD |
+| `docs/dop/*.md` | Data-Oriented Programming |
+| `docs/languages/*.md` | 言語別ガイド。`java/README.md` などから生成する |
+| `java/`、`python/`、`typescript/`、`qa/` | 実行するコードと検証スクリプト |
+
+`tools/sync_docs.py` が Markdown のリンクをサイト向けに整え、言語別ガイドを `docs/languages/` に写す。コードへのリンクは GitHub の `blob/main` を指すため、サイトと GitHub のどちらでも開ける。
+
+## ローカルで確認する
+
+Nix を使う場合は `nix develop` のあとで次を実行する。Python を直接使う場合は `python -m pip install -r requirements-docs.txt` を先に実行する。
 
 ```bash
-python tools/build_pages.py
-python -m http.server --bind 127.0.0.1 --directory public-site 8000
+python tools/sync_docs.py
+mkdocs serve
 ```
 
-原稿をmainに反映後、既存の公開ブランチに生成物を反映する一例。新しい一時ディレクトリを使い、別の作業中のチェックアウトに影響させず、通常のfast-forwardで公開する。ページを廃止したときは公開ブランチ側でも該当する生成ファイルを削除する。
+`http://127.0.0.1:8000` でプレビューできる。公開前に静的な HTML を確認するときは `mkdocs build` を実行し、`site/` を開く。
 
-```bash
-pages_dir="$(mktemp -d)"
-git fetch origin gh-pages
-git worktree add --detach "$pages_dir" origin/gh-pages
-cp -a public-site/. "$pages_dir/"
-git -C "$pages_dir" add -A
-git -C "$pages_dir" commit -m "Publish architecture guide"
-git -C "$pages_dir" push origin HEAD:gh-pages
-git worktree remove "$pages_dir"
-```
+## 公開の仕組み
+
+`.github/workflows/pages.yml` が次の順に処理する。
+
+1. `requirements-docs.txt` から MkDocs を入れる
+2. `python tools/sync_docs.py` で言語別ガイドを同期する
+3. `mkdocs build` で `site/` を作る
+4. `actions/upload-pages-artifact` と `actions/deploy-pages` で配信する
+
+GitHub のリポジトリ設定では、Pages の公開元を **GitHub Actions** にする。以前の `gh-pages` ブランチ方式は使わない。`mkdocs.yml` の `site_url` は `https://hjosugi.github.io/architecture/` を指している。
+
+## 原稿を増やすとき
+
+1. `docs/` に Markdown を追加する
+2. `mkdocs.yml` の `nav` にページを追加する
+3. 内部リンクは `../` ではなく、`docs/` からの相対パス（`fcis/index.md` など）で書く
+4. コードを指す場合は `https://github.com/hjosugi/architecture/blob/main/...` を使う
+
+見出しは `##` から始め、ページの `#` は 1 つにする。表とコードブロックはそのまま検索対象になる。

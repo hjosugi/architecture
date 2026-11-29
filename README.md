@@ -9,6 +9,8 @@ Java / Spring、Python / FastAPI、TypeScript / Next.jsで、研修予約・教�
 | [Java / Spring](java/README.md) | JdbcClientから始め、返金判断だけを純粋関数にする。Spring Modulithで境界を検証し、checkoutで別プロセスの決済を再開する |
 | [Python / FastAPI](python/README.md) | APIRouter、dataclass、関数のUseCase。SQLiteでロールバック、並行再送、モデルに基づく54履歴を試す |
 | [TypeScript / Next.js](typescript/README.md) | Server Actionで取消を送り、unionで確定・拒否・結果不明を描画。実ブラウザーから両方のAPIに接続する |
+| [Rust](rust/README.md) | 依存なしの純粋コア。enumとmatchで取消・予約・注文状態を表し、`cargo test`で検証する |
+| [Go](go/README.md) | 標準ライブラリだけで純粋関数を実装。失敗を値で返し、`go test`で検証する |
 
 ## 設計から選ぶ
 
@@ -29,4 +31,14 @@ python -m pip install -r python/api/requirements.txt
 python qa/verify.py python
 ```
 
-調査サイトは静的HTMLで、バックエンドの起動は不要。Pagesに掲載するHTMLの再生成は [サイトの更新](docs/publishing.md) を参照。
+## 調査サイトと環境
+
+サイトはMkDocs Materialで生成し、GitHub ActionsがGitHub Pagesへ配信する。検索は日本語・英語に対応する。
+
+```bash
+nix develop
+python tools/sync_docs.py
+mkdocs serve
+```
+
+Nixを使わない場合は `python -m pip install -r requirements-docs.txt` を先に実行する。Rustは `cargo test --manifest-path rust/Cargo.toml`、Goは `(cd go && go test ./...)` で検証できる。サイトの公開手順は [サイトの更新](docs/publishing.md)、環境は [Nixで再現する](docs/nix.md) を参照。

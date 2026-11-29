@@ -19,7 +19,7 @@ mvn -f java/pom.xml package
 python qa/verify.py java
 ```
 
-`qa/verify.py`は空きポートと一時DBを用意し、各バックエンドを実プロセスで起動する。4方式が同じ54件のHTTP検査を通る。両言語で計432件の検査となる。同じ検査を8構成に適用した数である。並行要求は1検査内で複数送るので、実際のHTTP要求数とは異なる。[共通シナリオ](../qa/contract.py)
+`qa/verify.py`は空きポートと一時DBを用意し、各バックエンドを実プロセスで起動する。4方式が同じ54件のHTTP検査を通る。両言語で計432件の検査となる。同じ検査を8構成に適用した数である。並行要求は1検査内で複数送るので、実際のHTTP要求数とは異なる。[共通シナリオ](https://github.com/hjosugi/architecture/blob/main/qa/contract.py)
 
 手動で実行する場合は、いずれかのバックエンドを別ターミナルで起動する。
 
@@ -54,7 +54,7 @@ curl -s http://127.0.0.1:8000/reports/studio
 | 受付後に入力内容を確認 | 別予約が入り、現在残席が変化した後に最初の予約を再送 | 最初に返した`remaining`を復元。現在値はGETで取得 |
 | 案内担当者が注意書きを変更 | PUT /catalog/notes/{slug} | SQLで保存。GETで取得、DELETEは再実行可。一覧は`?q=one&after=abc`の部分一致とslugカーソル。1ページ20件 |
 | 担当者が予約数を集計 | 予約成立後、投影は未実行 | POST /reports/refreshで最大100件反映。再実行しても加算しない。未登録の研修キーのレポートは0 |
-| 注文者が教材を購入 | 在庫・注文・独立決済・発送・通知が参加 | 決済不明なら引当を保持。承認時に発送予定、否決時に引当解放。[checkoutの試験](../qa/checkout_recovery.py) |
+| 注文者が教材を購入 | 在庫・注文・独立決済・発送・通知が参加 | 決済不明なら引当を保持。承認時に発送予定、否決時に引当解放。[checkoutの試験](https://github.com/hjosugi/architecture/blob/main/qa/checkout_recovery.py) |
 
 業務の上限違反は422、在庫・受付キー衝突は409、無効なJSON項目・型は400、存在しない研修は404。Springは研修行に`SELECT … FOR UPDATE`、SQLiteは`BEGIN IMMEDIATE`を使う。SQLiteでは異なる研修への書き込みも直列化されるので、高い並行性能をこの比較から推定できない。
 
@@ -90,7 +90,7 @@ npm run test:e2e
 UI_BACKEND=java npm run test:e2e
 ```
 
-既存の対応Chromiumを使う場合は実行ファイルを`CHROMIUM_PATH`に指定できる。Pythonは`PYTHON`で指定できる。[E2Eテスト](../typescript/test/web-e2e.mjs)
+既存の対応Chromiumを使う場合は実行ファイルを`CHROMIUM_PATH`に指定できる。Pythonは`PYTHON`で指定できる。[E2Eテスト](https://github.com/hjosugi/architecture/blob/main/typescript/test/web-e2e.mjs)
 
 ## 4. 決済・在庫・配送・通知を実際に組み合わせる
 
@@ -130,7 +130,7 @@ curl -s http://127.0.0.1:8080/notifications/first
 
 ## 6. 両言語で同じ教材注文を取り消す
 
-`POST /ticket-orders/late/cancel` は `{"orderId":"late","refundYen":800}`。新規DBでは `recent` が1,001円、`shipped` は409。注文の所有境界は教材取消用の台帳で、既存の外部決済付き `/checkouts` とは別の取引である。時刻はサーバー側で読み、フォームから金額と時刻を受け取らない。並行再送とHTTP形式は共通契約に含まれる。[Java](../java/README.md)・[Python](../python/README.md)・[Next.js](../typescript/README.md)
+`POST /ticket-orders/late/cancel` は `{"orderId":"late","refundYen":800}`。新規DBでは `recent` が1,001円、`shipped` は409。注文の所有境界は教材取消用の台帳で、既存の外部決済付き `/checkouts` とは別の取引である。時刻はサーバー側で読み、フォームから金額と時刻を受け取らない。並行再送とHTTP形式は共通契約に含まれる。[Java](languages/java.md)・[Python](languages/python.md)・[Next.js](languages/typescript.md)
 
 ## 検証記録
 

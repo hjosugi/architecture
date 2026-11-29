@@ -1,0 +1,99 @@
+site_name: アプリケーション設計ノート
+site_description: Java・Python・TypeScriptの実装から、Functional Core / Imperative Shell、Data-Oriented Programming、注文確定の障害回復までを比べる調査ノート。
+site_url: https://hjosugi.github.io/architecture/
+repo_url: https://github.com/hjosugi/architecture
+repo_name: hjosugi/architecture
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+copyright: 調査日 2026年11月29日
+
+theme:
+  name: material
+  language: ja
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: ダークテーマに切り替える
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: ライトテーマに切り替える
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - content.code.copy
+    - content.action.edit
+    - search.highlight
+    - search.suggest
+    - toc.follow
+
+plugins:
+  - search:
+      lang:
+        - ja
+        - en
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+nav:
+  - ホーム: index.md
+  - 言語別の実装:
+      - 概要: languages/index.md
+      - Java / Spring: languages/java.md
+      - Python / FastAPI: languages/python.md
+      - TypeScript / Next.js: languages/typescript.md
+      - Rust: languages/rust.md
+      - Go: languages/go.md
+  - アプリケーション設計:
+      - ユースケース別の設計: choices.md
+      - 機能の分割と合成: composition.md
+      - 関数型とUseCase: functional.md
+      - Modular MonolithとVirtual Threads: methods/modular-monolith.md
+      - SpringでDDDを実装する: methods/spring-ddd.md
+      - 論文と企業事例: evidence.md
+      - 実験・検証手順: lab.md
+  - Functional Core / Imperative Shell:
+      - FCISの全体像: fcis/index.md
+      - UseCaseと命名: fcis/usecases.md
+      - 関数型の道具: fcis/toolbox.md
+      - Functional DDD: fcis/functional-ddd.md
+  - Data-Oriented Programming:
+      - 概要: dop/index.md
+      - Data First（Forax）: dop/data-first.md
+      - 書籍のまとめ: dop/book.md
+  - 公開と環境:
+      - Nixで再現する: nix.md
+      - サイトの更新: publishing.md

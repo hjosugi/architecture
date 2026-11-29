@@ -6,16 +6,16 @@
 
 | ユースケース | この教材で選ぶ設計・コード | 利点 | 欠点・採用を見直す条件 |
 | --- | --- | --- | --- |
-| 単純なCRUD | VSA＋Transaction Script。[研修メモ](../python/api/catalog/notes.py) | 入力、SQL、応答を一か所で読める。入力境界の検証を残して重複マッピングを省ける | 同じ判定が複数操作に出たら修正漏れが生じる。その判定を切り出す |
-| 一覧・検索API | VSA＋SpringのJdbcClient。[検索SQL](../java/src/main/java/designs/catalog/Notes.java) | 必要な列を直接取得する。バインド変数、安定したslug順、カーソルをSQLで表現できる | 検索仕様とSQL方言に依存。部分一致の全走査は索引・データ量に応じて再検討する |
-| ダッシュボード | VSA＋Query Projection。[集計処理](../python/api/reporting/projection.py)・[集計画面](../typescript/app/dashboard/page.jsx) | 読みたい形に集計し、予約テーブルの構造から画面を独立させる | 未反映の期間がある。即時残席の判定には書き込み元を使う。再構築手順・重複排除も要る |
-| 複雑な注文管理 | VSA＋戦術的DDD。[Order](../java/src/main/java/designs/orders/internal/Order.java) | 割引の端数、取消可能な状態、支払済みの再処理を一か所で検証できる | 状態が少ない初期は型が増える。配送・明細履歴の全件まで集約に入れると読み取りとロックが膨らむ |
-| 決済処理 | VSA＋DDD＋Hexagonal。[注文の支払い](../java/src/main/java/designs/orders/internal/Orders.java) | 決済先の仕様と注文の状態遷移を独立させる。応答不明を再現できる | ポートを置いても二重課金は防げない。外部の冪等契約、照会または同一キーでの再送が要る |
-| 外部API連携 | Ports and Adapters。[PaymentGateway](../java/src/main/java/designs/orders/internal/PaymentGateway.java)・[HTTPアダプター](../java/src/main/java/designs/orders/internal/HttpPayments.java) | タイムアウト、HTTP、外部の応答形式を端にまとめる。呼び出し元は業務結果を扱う | 形式変換と契約テストが増える。外部APIごとに失敗の意味と再試行可否を決める必要がある |
-| モジュール間通知 | Application Event。[一時的な観測リスナー](../java/src/main/java/designs/reporting/PaidOrders.java) | 発行側は受信者を列挙しなくてよい。追加の観測を容易に差し込める | 通常の同期リスナーは呼び出し時間と例外を共有する。ログは元TXのコミットより先に出ることがある |
-| 信頼性が必要なイベント | 同一アプリ内はEvent Publication Registry、予約集計はTransactional Outbox。[耐久リスナー](../java/src/main/java/designs/notification/Confirmations.java)・[Outbox](../python/api/booking/storage.py) | 業務変更と配信意図を同じコミットに含め、未処理を発見できる | 再処理の重複、未処理件数、保存期間、順序を設計する。送信先の外部副作用には別の冪等性が必要 |
-| 大規模モノリス | Package by Feature＋VSA＋Spring Modulith。[依存宣言](../java/src/main/java/designs/checkout/package-info.java)・[構造検証](../java/src/test/java/designs/ModuleTest.java) | 単一配備・ローカル呼び出し・DBトランザクションを使いながら公開APIへの依存を検証できる | 同時リリースと障害範囲が残る。検証は生SQLで他機能のテーブルを読む違反まで自動検出しない |
-| 独立したデプロイが必要 | Microservices。[別プロセスの決済台帳](../python/payment-provider/app.py) | 別DB、別プロセスで、決済だけの停止・更新・復旧を試せる | ネットワーク障害、互換性、タイムアウト、観測、運用担当が増える。教材では独立起動と障害を検証し、クラウドへの配備は対象外 |
+| 単純なCRUD | VSA＋Transaction Script。[研修メモ](https://github.com/hjosugi/architecture/blob/main/python/api/catalog/notes.py) | 入力、SQL、応答を一か所で読める。入力境界の検証を残して重複マッピングを省ける | 同じ判定が複数操作に出たら修正漏れが生じる。その判定を切り出す |
+| 一覧・検索API | VSA＋SpringのJdbcClient。[検索SQL](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/catalog/Notes.java) | 必要な列を直接取得する。バインド変数、安定したslug順、カーソルをSQLで表現できる | 検索仕様とSQL方言に依存。部分一致の全走査は索引・データ量に応じて再検討する |
+| ダッシュボード | VSA＋Query Projection。[集計処理](https://github.com/hjosugi/architecture/blob/main/python/api/reporting/projection.py)・[集計画面](https://github.com/hjosugi/architecture/blob/main/typescript/app/dashboard/page.jsx) | 読みたい形に集計し、予約テーブルの構造から画面を独立させる | 未反映の期間がある。即時残席の判定には書き込み元を使う。再構築手順・重複排除も要る |
+| 複雑な注文管理 | VSA＋戦術的DDD。[Order](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/orders/internal/Order.java) | 割引の端数、取消可能な状態、支払済みの再処理を一か所で検証できる | 状態が少ない初期は型が増える。配送・明細履歴の全件まで集約に入れると読み取りとロックが膨らむ |
+| 決済処理 | VSA＋DDD＋Hexagonal。[注文の支払い](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/orders/internal/Orders.java) | 決済先の仕様と注文の状態遷移を独立させる。応答不明を再現できる | ポートを置いても二重課金は防げない。外部の冪等契約、照会または同一キーでの再送が要る |
+| 外部API連携 | Ports and Adapters。[PaymentGateway](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/orders/internal/PaymentGateway.java)・[HTTPアダプター](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/orders/internal/HttpPayments.java) | タイムアウト、HTTP、外部の応答形式を端にまとめる。呼び出し元は業務結果を扱う | 形式変換と契約テストが増える。外部APIごとに失敗の意味と再試行可否を決める必要がある |
+| モジュール間通知 | Application Event。[一時的な観測リスナー](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/reporting/PaidOrders.java) | 発行側は受信者を列挙しなくてよい。追加の観測を容易に差し込める | 通常の同期リスナーは呼び出し時間と例外を共有する。ログは元TXのコミットより先に出ることがある |
+| 信頼性が必要なイベント | 同一アプリ内はEvent Publication Registry、予約集計はTransactional Outbox。[耐久リスナー](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/notification/Confirmations.java)・[Outbox](https://github.com/hjosugi/architecture/blob/main/python/api/booking/storage.py) | 業務変更と配信意図を同じコミットに含め、未処理を発見できる | 再処理の重複、未処理件数、保存期間、順序を設計する。送信先の外部副作用には別の冪等性が必要 |
+| 大規模モノリス | Package by Feature＋VSA＋Spring Modulith。[依存宣言](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/checkout/package-info.java)・[構造検証](https://github.com/hjosugi/architecture/blob/main/java/src/test/java/designs/ModuleTest.java) | 単一配備・ローカル呼び出し・DBトランザクションを使いながら公開APIへの依存を検証できる | 同時リリースと障害範囲が残る。検証は生SQLで他機能のテーブルを読む違反まで自動検出しない |
+| 独立したデプロイが必要 | Microservices。[別プロセスの決済台帳](https://github.com/hjosugi/architecture/blob/main/python/payment-provider/app.py) | 別DB、別プロセスで、決済だけの停止・更新・復旧を試せる | ネットワーク障害、互換性、タイムアウト、観測、運用担当が増える。教材では独立起動と障害を検証し、クラウドへの配備は対象外 |
 
 SpringのJdbcClientはパラメーター束縛や結果取得を提供するAPIで、VSAは変更のまとめ方を決める。Event Publication Registryはトランザクショナルリスナーごとの処理状況を記録する。一般のOutboxは、業務DBのイベント行を中継する設計で、受信者の完了確認は別途決める。[JdbcClient](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/core/simple/JdbcClient.html)・[Spring Modulith Events](https://docs.spring.io/spring-modulith/reference/events.html)・[Transactional Outbox](https://microservices.io/patterns/data/transactional-outbox.html)
 
@@ -25,12 +25,12 @@ SpringのJdbcClientはパラメーター束縛や結果取得を提供するAPI�
 
 | 実行モード | 業務判断の場所 | 強み | 代価・変更時の違い |
 | --- | --- | --- | --- |
-| `script` | 操作単位の手続き。上限確認→条件付きUPDATE→受付保存。[Java](../java/src/main/java/designs/booking/internal/TransactionScript.java)・[Python](../python/api/booking/transaction_script.py) | SQLの更新件数で競合・残席不足を表現でき、処理順を追いやすい | 判定の一部はSQLに埋まり、検証に実DBが要る。別の入口でも同じ判定を複写するとずれる |
+| `script` | 操作単位の手続き。上限確認→条件付きUPDATE→受付保存。[Java](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/booking/internal/TransactionScript.java)・[Python](https://github.com/hjosugi/architecture/blob/main/python/api/booking/transaction_script.py) | SQLの更新件数で競合・残席不足を表現でき、処理順を追いやすい | 判定の一部はSQLに埋まり、検証に実DBが要る。別の入口でも同じ判定を複写するとずれる |
 | `lite` | 業務名を使ったモジュールと小さな関数。具象ストアと関数を直接組み合わせる | 条件をDB抜きで試せる。集約、Factory、Repositoryの各階層を追加せずに済む | 引数・条件が増えると意味を取り違えやすい。文脈の文書化と命名はチームで続ける |
 | `aggregate` | 小さなWorkshopSlotが自分の残席を更新する | 「状態＋操作」を同じ型に閉じ込める。禁止遷移が増える注文管理に発展させやすい | 集約の大きさ、並行更新、永続化を決める必要がある。今回の2条件だけだと記述量が増える |
 | `functional` | GroupSizeを検証し、純粋なdecideがReservedまたはRefusedを返す | 拒否を値で表現でき、時刻・DB・HTTPなしで境界値を網羅できる。Javaのsealed型はswitchの分岐漏れをコンパイラが検出する | 型と失敗値を扱う変換が増える。関数を純粋に保っても並行更新はShellの責務として残る |
 
-3種類のルールを同じファイルで見比べられる。4実装の共存は比較実験のためで、実製品では機能ごとに採用する1方式を残す。[Javaのルール](../java/src/main/java/designs/booking/internal/Rules.java)・[Pythonのルール](../python/api/booking/rules.py)
+3種類のルールを同じファイルで見比べられる。4実装の共存は比較実験のためで、実製品では機能ごとに採用する1方式を残す。[Javaのルール](https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/booking/internal/Rules.java)・[Pythonのルール](https://github.com/hjosugi/architecture/blob/main/python/api/booking/rules.py)
 
 ## 似ている設計手法の違い
 
