@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+node_modules/
+.next/
+target/
+*.db
+*.db-*
+*.mv.db
+*.trace.db
+build/
