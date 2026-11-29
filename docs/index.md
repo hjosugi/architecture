@@ -31,6 +31,17 @@ python -m pip install -r python/api/requirements.txt
 python qa/verify.py python
 ```
 
+## 検証
+
+Nix環境で全言語のテストをまとめて実行する。`test-python`は`uv`が依存を一時環境に解決する。
+
+```bash
+nix develop
+make test
+```
+
+個別には`make test-rust`、`make test-go`、`make test-python`、`make test-java`、`make test-ts`、`make docs`。GitHub Actionsの`Verify`ワークフローがpushとpull requestで同じ検査を実行する。
+
 ## 調査サイトと環境
 
 サイトはMkDocs Materialで生成し、GitHub ActionsがGitHub Pagesへ配信する。検索は日本語・英語に対応する。
