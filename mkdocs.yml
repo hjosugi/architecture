@@ -11,18 +11,19 @@ copyright: 調査日 2026年11月29日
 theme:
   name: material
   language: ja
+  font: false
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: teal
-      accent: amber
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: ダークテーマに切り替える
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: teal
-      accent: amber
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: ライトテーマに切り替える
@@ -37,6 +38,9 @@ theme:
     - search.highlight
     - search.suggest
     - toc.follow
+
+extra_css:
+  - stylesheets/extra.css
 
 plugins:
   - search:
