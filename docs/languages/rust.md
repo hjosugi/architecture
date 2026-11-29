@@ -6,10 +6,10 @@ Rust 版は、外部クレートに依存しない純粋コアと、その動作
 
 | ファイル | 内容 |
 | --- | --- |
-| [`rust/src/ticket.rs`](../../rust/src/ticket.rs) | 注文取消の純粋関数 `decide(order, now_secs)` |
-| [`rust/src/booking.rs`](../../rust/src/booking.rs) | 予約の `lite` / `aggregate` / `decide` |
-| [`rust/src/order.rs`](../../rust/src/order.rs) | 注文状態の遷移（不変の `OrderRecord`） |
-| [`rust/src/main.rs`](../../rust/src/main.rs) | 代表的な値を表示するデモ |
+| [`rust/src/ticket.rs`](https://github.com/hjosugi/architecture/blob/main/rust/src/ticket.rs) | 注文取消の純粋関数 `decide(order, now_secs)` |
+| [`rust/src/booking.rs`](https://github.com/hjosugi/architecture/blob/main/rust/src/booking.rs) | 予約の `lite` / `aggregate` / `decide` |
+| [`rust/src/order.rs`](https://github.com/hjosugi/architecture/blob/main/rust/src/order.rs) | 注文状態の遷移（不変の `OrderRecord`） |
+| [`rust/src/main.rs`](https://github.com/hjosugi/architecture/blob/main/rust/src/main.rs) | 代表的な値を表示するデモ |
 | `rust/Cargo.toml` | 依存なし、edition 2021 |
 
 ## 取消の判断

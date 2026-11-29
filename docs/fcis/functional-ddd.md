@@ -92,7 +92,7 @@ DDD、FP、Hexagonal、マイクロサービスを Kotlin で組み合わせた�
 Wlaschin の本を Rust で読み直すと、F# のレコードは `struct`、判別共用体は `enum`、パイプラインはメソッドチェーンや関数呼び出しに対応する。Rust の所有権は、状態遷移で古い値を使えないことを型で示せる点が F# と違う。`newtype`、`NonEmptyList`、Smart Constructor、DTO による境界防御、Repository を trait で抽象化する方法が実装できる。
 
 - 読書メモ: [Rust でも学べる関数型ドメイン駆動設計](https://syu-m-5151.hatenablog.com/entry/2026/01/22/000000)
-- 本教材の Rust 実装: [rust/](../../rust/)（`cargo test` で純粋コアを検証）
+- 本教材の Rust 実装: [rust/](../languages/rust.md)（`cargo test` で純粋コアを検証）
 
 ## 注意点
 
@@ -106,5 +106,5 @@ Wlaschin の本を Rust で読み直すと、F# のレコードは `struct`、�
 | 題材 | Functional DDD の要素 | 実装 |
 | --- | --- | --- |
 | 注文取消 | ADT の判断、時刻を引数に | [functional.md](../functional.md) |
-| 座席予約 | `GroupSize`、`Reserved / Refused` | [Rust](../../rust/src/booking.rs)・[Go](../../go/core/booking.go) |
-| 注文状態 | 状態ごとの遷移関数 | [Rust](../../rust/src/order.rs)・[Go](../../go/core/order.go) |
+| 座席予約 | `GroupSize`、`Reserved / Refused` | [Rust](https://github.com/hjosugi/architecture/blob/main/rust/src/booking.rs)・[Go](https://github.com/hjosugi/architecture/blob/main/go/core/booking.go) |
+| 注文状態 | 状態ごとの遷移関数 | [Rust](https://github.com/hjosugi/architecture/blob/main/rust/src/order.rs)・[Go](https://github.com/hjosugi/architecture/blob/main/go/core/order.go) |

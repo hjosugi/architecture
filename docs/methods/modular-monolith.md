@@ -14,6 +14,16 @@ Kamil Grzybek の定義では、各モジュールは次を満たす。
 
 DDD が論理的な境界の地図なら、Modular Monolith はその境界をコードで強制する手段である。マイクロサービスも同じ境界を強制するが、運用の複雑さを伴う。
 
+### Grzybek の定義を正確に読む
+
+- **Monolith** は「デプロイ単位が 1 つ」という意味だけ。モジュール性や品質を何も語らない。
+- **Modular Monolith** は、モノリスを明示的にモジュール分割したもの。
+- モジュールの独立性は 3 つで測る。①依存の数、②依存の強さ（呼ぶメソッドの多さ・頻度）、③依存先の変更頻度。
+- モジュールは技術層ではなく**業務機能**で切る（Vertical Slice）。技術的な変更より業務の変更の方が多いから。
+- 契約は同期の Facade でも非同期のイベントでもよい。公開するものだけが API で、それ以外はカプセル化する。
+
+依存的に強く結び付いた 2 モジュールは、無理に分けず統合する方がよい。
+
 ## パッケージ構成の例
 
 Zenn のサンプル（Spring Boot + Spring Modulith）は、Bounded Context ごとに `domain` / `application` / `infrastructure` / `adapter` を持たせる。
@@ -32,7 +42,7 @@ com.example
 └── notification          # Notification コンテキスト
 ```
 
-この教材の [Java 実装](../../java/) も近い形をとる。`designs.orders`、`designs.inventory`、`designs.checkout` などがモジュールで、`internal` に実装を置く。Spring Modulith の `ApplicationModules.verify()` をビルドで実行し、公開型以外への依存と循環を検出する（[ModuleTest.java](../../java/src/test/java/designs/ModuleTest.java)）。
+この教材の [Java 実装](../languages/java.md) も近い形をとる。`designs.orders`、`designs.inventory`、`designs.checkout` などがモジュールで、`internal` に実装を置く。Spring Modulith の `ApplicationModules.verify()` をビルドで実行し、公開型以外への依存と循環を検出する（[ModuleTest.java](https://github.com/hjosugi/architecture/blob/main/java/src/test/java/designs/ModuleTest.java)）。
 
 ## Spring Modulith が提供するもの
 

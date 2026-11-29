@@ -81,8 +81,12 @@ nav:
       - ユースケース別の設計: choices.md
       - 機能の分割と合成: composition.md
       - 関数型とUseCase: functional.md
+      - Strategic DDD: methods/strategic-ddd.md
       - Modular MonolithとVirtual Threads: methods/modular-monolith.md
       - SpringでDDDを実装する: methods/spring-ddd.md
+      - 型駆動ドメイン設計: methods/type-driven.md
+      - 型レベルのDDD（OOP）: methods/type-level.md
+      - 型レベルプログラミング: methods/type-level-programming.md
       - 論文と企業事例: evidence.md
       - 実験・検証手順: lab.md
   - Functional Core / Imperative Shell:

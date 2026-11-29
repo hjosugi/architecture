@@ -61,10 +61,10 @@ static long refund(Order order) {
 
 | 言語 | DOP の要素 | 場所 |
 | --- | --- | --- |
-| Java | record、sealed interface、パターンマッチ | [java/](../../java/) |
-| Python | frozen dataclass、Union | [python/](../../python/) |
-| TypeScript | 判別可能 union | [typescript/](../../typescript/) |
-| Rust | struct、enum、match、newtype | [rust/](../../rust/) |
-| Go | struct、型付き定数、値渡し | [go/](../../go/) |
+| Java | record、sealed interface、パターンマッチ | [java/](../languages/java.md) |
+| Python | frozen dataclass、Union | [python/](../languages/python.md) |
+| TypeScript | 判別可能 union | [typescript/](../languages/typescript.md) |
+| Rust | struct、enum、match、newtype | [rust/](../languages/rust.md) |
+| Go | struct、型付き定数、値渡し | [go/](../languages/go.md) |
 
 詳しくは [Data First（Forax）](data-first.md) と [書籍のまとめ](book.md) を参照。

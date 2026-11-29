@@ -62,7 +62,7 @@ static int price(Vehicle vehicle) {
 ## 実装
 
 - [forax/dop-examples](https://github.com/forax/dop-examples)
-- 本教材の Java 実装: [java/](../../java/)（`Rules.java` の `sealed interface Outcome` が同じ形）
+- 本教材の Java 実装: [java/](../languages/java.md)（`Rules.java` の `sealed interface Outcome` が同じ形）
 
 ## 注意
 

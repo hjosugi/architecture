@@ -6,10 +6,10 @@ Go 版は、標準ライブラリだけで純粋コアを実装する。`go test
 
 | ファイル | 内容 |
 | --- | --- |
-| [`go/core/ticket.go`](../../go/core/ticket.go) | 注文取消の `DecideCancel` |
-| [`go/core/booking.go`](../../go/core/booking.go) | 予約の `Lite` / `Aggregate` / `Decide` |
-| [`go/core/order.go`](../../go/core/order.go) | 注文状態の遷移 |
-| [`go/cmd/demo/main.go`](../../go/cmd/demo/main.go) | デモ |
+| [`go/core/ticket.go`](https://github.com/hjosugi/architecture/blob/main/go/core/ticket.go) | 注文取消の `DecideCancel` |
+| [`go/core/booking.go`](https://github.com/hjosugi/architecture/blob/main/go/core/booking.go) | 予約の `Lite` / `Aggregate` / `Decide` |
+| [`go/core/order.go`](https://github.com/hjosugi/architecture/blob/main/go/core/order.go) | 注文状態の遷移 |
+| [`go/cmd/demo/main.go`](https://github.com/hjosugi/architecture/blob/main/go/cmd/demo/main.go) | デモ |
 | `go/go.mod` | 依存なし |
 
 ## 失敗を値で返す
