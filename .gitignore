@@ -8,3 +8,6 @@ target/
 *.mv.db
 *.trace.db
 build/
+next-env.d.ts
+*.tsbuildinfo
+public-site/

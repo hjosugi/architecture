@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f6ef; color: #142d28; font: 1rem/1.65 "Inter", system-ui, sans-serif; }
+main { max-width: 42rem; margin: clamp(2rem, 8vh, 6rem) auto; padding: 0 1.25rem; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); letter-spacing: -.04em; }
+h2 { margin: 0; font-size: 1.45rem; }
+nav { display: flex; flex-wrap: wrap; gap: .55rem; margin: 1rem 0 1.5rem; }
+nav a { padding: .35rem .85rem; border: 1px solid #aebcb3; border-radius: .3rem; color: #1c443b; text-decoration: none; }
+nav a[aria-current="page"], button { background: #194f43; color: white; }
+section { background: #fff; border: 1px solid #cbd5ca; border-radius: .6rem; padding: clamp(1.2rem, 4vw, 2rem); }
+dl { display: flex; gap: 3rem; padding-bottom: 1.2rem; border-bottom: 1px solid #d9dfd7; }
+dt, .receipt { color: #50655e; }
+dd { margin: 0; font-weight: 650; font-size: 2rem; }
+small { font-size: 1rem; margin-left: .3rem; }
+label { display: block; margin-bottom: .35rem; }
+input[type="number"], button { font: inherit; border-radius: .25rem; padding: .48rem .8rem; }
+input[type="number"] { width: 6rem; border: 1px solid #81978a; }
+button { margin: .5rem 0 .5rem .75rem; border: 0; cursor: pointer; }
+button:disabled { opacity: .7; }
+:focus-visible { outline: 3px solid #a64a23; outline-offset: 3px; }
+code { overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .55rem; border-bottom: 1px solid #d9dfd7; }
+td { font-variant-numeric: tabular-nums; }
+main > p a { color: #194f43; }
