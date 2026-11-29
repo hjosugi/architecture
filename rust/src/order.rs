@@ -121,7 +121,11 @@ mod tests {
 
     #[test]
     fn cancellation_is_idempotent() {
-        let order = OrderRecord::new(1, 2, 4800).cancel().unwrap().cancel().unwrap();
+        let order = OrderRecord::new(1, 2, 4800)
+            .cancel()
+            .unwrap()
+            .cancel()
+            .unwrap();
         assert_eq!(order.state, State::Cancelled);
     }
 

@@ -1,4 +1,4 @@
-use designs::booking::{decide, aggregate, lite, Outcome, Refusal};
+use designs::booking::{aggregate, decide, lite, Outcome, Refusal};
 use designs::order::{OrderRecord, PaymentOutcome};
 use designs::ticket::{decide as decide_cancel, Order, OrderState};
 

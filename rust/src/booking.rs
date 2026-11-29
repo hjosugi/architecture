@@ -106,10 +106,7 @@ mod tests {
     fn all_styles_agree_on_the_happy_path() {
         assert_eq!(lite(6, 2, 2), Ok(4));
         assert_eq!(aggregate(6, 2, 2), Ok(4));
-        assert_eq!(
-            decide(6, 2, 2),
-            Outcome::Reserved { remaining: 4 }
-        );
+        assert_eq!(decide(6, 2, 2), Outcome::Reserved { remaining: 4 });
     }
 
     #[test]

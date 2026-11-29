@@ -27,10 +27,10 @@ const (
 
 // OrderRecord is immutable: transitions return new values.
 type OrderRecord struct {
-	ID       uint64
-	Units    uint32
-	UnitYen  int64
-	State    State
+	ID      uint64
+	Units   uint32
+	UnitYen int64
+	State   State
 }
 
 func NewOrder(id uint64, units uint32, unitYen int64) OrderRecord {

@@ -32,6 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --manifest-path rust/Cargo.toml --check
       - run: cargo test --manifest-path rust/Cargo.toml
 
   go:
@@ -42,6 +45,8 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache: false
+      - run: test -z "$(gofmt -l .)"
+        working-directory: go
       - run: go test ./...
         working-directory: go
 

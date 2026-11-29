@@ -40,6 +40,10 @@ body {
   background: var(--paper);
 }
 
+.md-grid {
+  max-width: min(104rem, 95vw);
+}
+
 .md-typeset {
   font-family: var(--sans);
   font-size: 1rem;

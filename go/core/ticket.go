@@ -12,10 +12,10 @@ const (
 // Order is immutable; transitions are not modelled here, only the cancel
 // decision.
 type Order struct {
-	ID         uint64
-	AmountYen  int64
-	PlacedAt   int64 // epoch seconds
-	State      OrderState
+	ID        uint64
+	AmountYen int64
+	PlacedAt  int64 // epoch seconds
+	State     OrderState
 }
 
 // Decision is an algebraic result: approved, rejected or already done.
