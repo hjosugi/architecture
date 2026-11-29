@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python / FastAPI｜アプリケーション設計ノート</title><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ移動</a>
+<header class="mast"><div><a class="brand" href="index.html">アプリケーション設計ノート</a>
+<nav aria-label="主要ナビゲーション"><a href="research.html">論文・企業事例</a><a href="https://github.com/hjosugi/architecture">GitHub ↗</a></nav></div></header>
+<main id="main" class="reader"><aside><nav class="sections" aria-label="ガイド一覧"><h2>言語別の実装</h2><a href="java.html">Java / Spring</a><a href="python.html" aria-current="page">Python / FastAPI</a><a href="nextjs.html">TypeScript / Next.js</a><h2>設計と調査</h2><a href="patterns.html">ユースケース別の設計</a><a href="composition.html">機能の分割と合成</a><a href="functional.html">関数型とUseCase</a><a href="research.html">論文と企業事例</a><a href="lab.html">実験・検証手順</a></nav></aside><article><h1 id="python--fastapiで設計する">Python / FastAPIで設計する</h1><details class="toc"><summary>このページの目次</summary><nav><a href="#まず読むファイル">まず読むファイル</a><a href="#mockを減らす場所">Mockを減らす場所</a><a href="#操作の順番もテストする">操作の順番もテストする</a><a href="#再現する">再現する</a></nav></details>
+<p>FastAPIで取消だけを分けるなら、モジュールレベルの <code>cancel_order(db, order_id)</code> をUseCaseにできる。HTTPの入口にはAPIRouter、判断の結果には小さなdataclassを使う。アダプターを差し替える予約機能ではProtocolを使い、SQLiteの具象型を直接受け取る取消と比較できる。</p>
+<h2 id="まず読むファイル">まず読むファイル</h2>
+<table>
+<thead>
+<tr class="header">
+<th>業務</th>
+<th>Pythonの入口</th>
+<th>この形にした理由と代価</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>案内文の編集・検索</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/python/api/catalog/notes.py">catalog/notes.py</a></td>
+<td>小さな関数が入力検証とパラメーター化SQLを担当。分岐が育ったら業務判断を抽出する</td>
+</tr>
+<tr class="even">
+<td>座席予約</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/python/api/booking/rules.py">booking/rules.py</a>・<a href="https://github.com/hjosugi/architecture/blob/main/python/api/booking/reserve.py">booking/reserve.py</a></td>
+<td>同じ仕様を関数、集約、小さなPortで比較。Protocolは型検査を別途走らせるときに効く</td>
+</tr>
+<tr class="odd">
+<td>既払い注文の取消</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/python/api/tickets/policy.py">tickets/policy.py</a>・<a href="https://github.com/hjosugi/architecture/blob/main/python/api/tickets/cancel.py">tickets/cancel.py</a></td>
+<td><code>decide</code>はUTCの時刻と不変の入力だけで結果を返す。ルーターとDB処理は同じスライスに収めた</td>
+</tr>
+<tr class="even">
+<td>予約集計</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/python/api/reporting/projection.py">reporting/projection.py</a></td>
+<td>遅延を許容してイベントから集計を構築。配信と適用の間で停止し得るのでイベントIDを記録する</td>
+</tr>
+<tr class="odd">
+<td>模擬決済サービス</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/python/payment-provider/app.py">payment-provider/app.py</a></td>
+<td>本体とは別プロセス・別SQLite。応答喪失を再現できる分、起動・観測する対象は増える</td>
+</tr>
+</tbody>
+</table>
+<h2 id="mockを減らす場所">Mockを減らす場所</h2>
+<p><code>Order(State.PAID, 1001, placed)</code> と <code>placed + timedelta(days=1)</code> を <code>decide</code> に渡すと <code>Approve(800)</code> が返る。FastAPIもClockのMockも不要。HTTPの型やタイムゾーン情報は境界で検証し、純粋関数にはタイムゾーン付き時刻を渡す。<code>frozen=True</code>は入れ子のすべてを不変にする指定ではないため、この例の入力は列挙値・整数・datetimeに限った。<a href="https://github.com/hjosugi/architecture/blob/main/python/api/tests/test_cancellation.py">純粋関数のテスト</a>・<a href="https://fastapi.tiangolo.com/tutorial/bigger-applications/">FastAPIのルーター</a></p>
+<p>副作用側は <code>BEGIN IMMEDIATE</code> の中で注文を読み、台帳に追記し、状態を変更する。既に取消済みなら既存台帳を読む。SQLiteは他の注文への書き込みも待たせるので、多数の独立注文を並行処理する性能は別のDBで測る。ストアクレジットの記帳後、注文更新で例外を発生させるテストでは、両方がロールバックされることを実DBで確認する。<a href="https://www.sqlite.org/lang_transaction.html">SQLiteトランザクション</a>・<a href="https://github.com/hjosugi/architecture/blob/main/python/api/tests/test_cancellation.py">テスト</a></p>
+<h2 id="操作の順番もテストする">操作の順番もテストする</h2>
+<p>金額の境界値テストに加え、<code>取消</code>、<code>応答を受け取らず同じ処理を終える</code>、<code>DBハンドルを作り直す</code>の長さ3の操作列を全列挙する。2種類の注文で計54履歴。各ステップで簡単な参照モデルとDBの状態・台帳の金額および件数を比較する。注文を再送したときだけ二重返金する変更は、最初の1リクエストのテストでは発見できない。この実験は単一プロセスで接続を再作成する。別プロセスの停止・再起動はcheckoutで検証する。<a href="https://github.com/hjosugi/architecture/blob/main/python/api/tests/test_cancellation_sequences.py">モデルベースのテスト</a>・<a href="https://hypothesis.readthedocs.io/en/latest/stateful.html">Hypothesisのstateful testing</a></p>
+<h2 id="再現する">再現する</h2>
+<p>リポジトリルートからPython 3.12以上で実行する。サンプルのテストでは標準のunittestを使う。</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> venv .venv</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="bu">.</span> .venv/bin/activate</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install <span class="at">-r</span> python/api/requirements.txt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">(</span><span class="bu">cd</span> python/api <span class="kw">&amp;&amp;</span> <span class="ex">python</span> <span class="at">-m</span> unittest discover <span class="at">-s</span> tests <span class="at">-v</span><span class="kw">)</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> qa/verify.py python</span></code></pre></div>
+<p>手動で試すときは <code>(cd python/api &amp;&amp; python -m uvicorn app:app --host 127.0.0.1 --port 8000)</code> で起動し、別端末で <code>curl -s -X POST http://127.0.0.1:8000/ticket-orders/late/cancel</code>。レスポンスはJavaと同じ <code>{"orderId":"late","refundYen":800}</code>。</p>
+<p class="source"><a href="https://github.com/hjosugi/architecture/blob/main/python/README.md">GitHubでこの原稿を開く ↗</a></p></article></main>
+<footer><div><a href="index.html">アプリケーション設計ノート</a><span>調査日 2026年11月29日</span><a href="https://github.com/hjosugi/architecture">ソースコード ↗</a></div></footer></body></html>

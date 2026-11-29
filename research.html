@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>論文と企業事例｜アプリケーション設計ノート</title><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ移動</a>
+<header class="mast"><div><a class="brand" href="index.html">アプリケーション設計ノート</a>
+<nav aria-label="主要ナビゲーション"><a href="research.html">論文・企業事例</a><a href="https://github.com/hjosugi/architecture">GitHub ↗</a></nav></div></header>
+<main id="main" class="reader"><aside><nav class="sections" aria-label="ガイド一覧"><h2>言語別の実装</h2><a href="java.html">Java / Spring</a><a href="python.html">Python / FastAPI</a><a href="nextjs.html">TypeScript / Next.js</a><h2>設計と調査</h2><a href="patterns.html">ユースケース別の設計</a><a href="composition.html">機能の分割と合成</a><a href="functional.html">関数型とUseCase</a><a href="research.html" aria-current="page">論文と企業事例</a><a href="lab.html">実験・検証手順</a></nav></aside><article><h1 id="論文企業事例から何を採用するか">論文・企業事例から何を採用するか</h1><details class="toc"><summary>このページの目次</summary><nav><a href="#論文を実装の判断に結び付ける">論文を実装の判断に結び付ける</a><a href="#googlenetflixshopifyが実際に解いた問題">Google・Netflix・Shopifyが実際に解いた問題</a><a href="#2026年の更新で実装に関係する点">2026年の更新で実装に関係する点</a></nav></details>
+<p>確認日 2026年11月29日。2026年の学会・ジャーナルから、設計判断に結び付く観測結果、比較条件、限界を選んだ。先行研究は発表年を明記する。対象はアプリケーションの分割、変更、障害回復であり、文献の選定は系統的レビューではない。企業の導入例は記事に書かれたチームと用途に帰属させる。</p>
+<h2 id="論文を実装の判断に結び付ける">論文を実装の判断に結び付ける</h2>
+<table>
+<thead>
+<tr class="header">
+<th>年・出典</th>
+<th>何を対象に何が分かったか</th>
+<th>この設計への適用</th>
+<th>限界</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2026年11月14日オンライン公開、Information and Software Technology『Domain-Driven Design in practice』</td>
+<td>GitHubの候補11,742件から2,502リポジトリを選別。LayeredとCleanが多く、25.3%で業務文脈がメタデータ・文書に明記されていなかった</td>
+<td>フォルダー形状の模倣より先に「誰の、どの業務か」をREADMEと受入例に書く</td>
+<td>公開OSSの採掘、ラベル付けにLLMを使用。採用頻度・継続年数からDDDの生産性効果や適用割合は導けない。<a href="https://www.sciencedirect.com/science/article/pii/S0950584926003812">出版社</a>・<a href="https://research.wur.nl/en/publications/domain-driven-design-in-practice-a-large-scale-empirical-characte/">著者所属大学</a></td>
+</tr>
+<tr class="even">
+<td>2026年、ECSA Research『Multi-View Evaluation of Microservice Decompositions via Bounded Context and Data Ownership Metrics』</td>
+<td>3システムで各約250分割案を評価。文脈の混在を測るBCAと、トランザクショナルなデータ所有違反を測るDOは、結合度等では捉えにくい別の特徴を示す</td>
+<td>Modulithの依存検証と「誰がどのテーブルを書くか」の表を併用する</td>
+<td>3システムと専門家判断による初期評価。パッケージ間依存の最小化だけで最適境界を決められない。<a href="https://conf.researchr.org/details/ecsa-2026/ecsa-2026-technical-track/32/Multi-View-Evaluation-of-Microservice-Decompositions-via-Bounded-Context-and-Data-Own">学会発表</a></td>
+</tr>
+<tr class="odd">
+<td>2026年、ECSA Research『Exploring the Deployment Design Space of Microservice Applications』</td>
+<td>固定負荷での基準実行から呼び出し関係を重み付きグラフ化。境界を越える通信と、同居時の資源競合を比較。一つの代表アプリで通信負荷時の遅延傾向を観察</td>
+<td>決済先を切り出す前に、1注文あたりの往復回数と独立スケールの必要性を測る</td>
+<td>代表アプリ1件・特定負荷。特定の配置やレイテンシを他製品へ転用できない。<a href="https://conf.researchr.org/details/ecsa-2026/ecsa-2026-technical-track/27/Exploring-the-Deployment-Design-Space-of-Microservice-Applications">学会発表</a></td>
+</tr>
+<tr class="even">
+<td>2026年、Software: Practice and Experience『Developing a Framework for the Quality-Driven Migration to Microservices』</td>
+<td>アーキテクチャ品質目標を起点にした移行手法を、実務者19人と産業事例2件で評価</td>
+<td>独立配備、失敗範囲、変更リードタイムなど、移行前に達成条件を一つ決めて検証する</td>
+<td>手法の有用性に関する評価と少数事例。共通の投資対効果を実証した実験ではない。<a href="https://doi.org/10.1002/spe.70062">論文</a></td>
+</tr>
+<tr class="odd">
+<td>2026年、CIDR『Consistency and Correctness in Data-Oriented Workflow Systems』</td>
+<td>Stonebrakerらが、永続実行とワークフロー全体の整合性を分析。試作システムのEC負荷では低競合でトランザクショナル方式、競合や長い工程ではSagaに利点</td>
+<td>即時一貫性が必要な在庫と、DB外の決済を待つ部分を区別する。補償・再開は別々にテストする</td>
+<td>試作システムと指定負荷での結果。任意の外部決済やメールのexactly-onceを保証するものではない。<a href="https://www.vldb.org/cidrdb/2026/consistency-and-correctness-in-data-oriented-workflow-systems.html">論文・実験概要</a></td>
+</tr>
+<tr class="even">
+<td>2026年、OSDI『Distributed Speculative Execution for Resilient Cloud Applications』</td>
+<td>LiらのlibDSEは永続化を一部先送りし、障害時に修復する。永続化待ちが支配的な対象で既存方式よりエンドツーエンド遅延を最大約1桁低減</td>
+<td>本番で永続化待ちが支配的かを計測する。この教材は状態を継続保存する通常の方式を採用</td>
+<td>最大値であり、全アプリ平均や一般のRDB更新速度ではない。研究ランタイムの導入には実装と運用の評価が必要。<a href="https://www.usenix.org/conference/osdi26/presentation/li-tianyu">USENIX</a></td>
+</tr>
+<tr class="odd">
+<td>2026年、ICST『Systematic API Testing Through Model Checking and Executable Contracts』</td>
+<td>RibeiroらがTLA+でAPIの状態を記述し、IcePickで操作列を生成。EvoMasterベンチマークで複数操作を経て現れる不具合を検出</td>
+<td>取消→再送で返金台帳が1件であることを参照モデルで確認。教材は標準ライブラリで小さな履歴を全列挙する</td>
+<td>対象は構築したモデルの状態空間。モデルが省いた業務規則は検証できない。<a href="https://conf.researchr.org/details/icst-2026/icst-2026-research/43/Systematic-API-Testing-Through-Model-Checking-and-Executable-Contracts">学会発表</a>・<a href="https://arxiv.org/abs/2604.08633">著者版</a></td>
+</tr>
+<tr class="even">
+<td>2025年、Frattini・Frattini『Adopting Use Case Descriptions for Requirements Specification』</td>
+<td>グローバル企業1社の業務要件1,188件、ユースケース1,192件を調査し、定型記述273件を手作業で評価。実務と教科書の差があり、実務上の影響が確認された観点は限られた</td>
+<td>テンプレート記入量より、応答不明・重複・在庫不足を関係者が判断できる例を書く</td>
+<td>1社の観察研究。すべてのユースケース記法の優劣は決まらない。<a href="https://research.chalmers.se/en/publication/548959">大学の掲載情報</a>・<a href="https://arxiv.org/abs/2506.13303">著者版</a></td>
+</tr>
+<tr class="odd">
+<td>2024年、SATrends『Modular Monolith: Is This the Trend in Software Architecture?』</td>
+<td>Su・Liが実務者資料を系統的に調べ、3フレームワークと4事例を特定</td>
+<td>単一配備と論理モジュールの独立を組み合わせる選択肢の歴史的位置を理解する</td>
+<td>グレー文献のレビュー。普及率やマイクロサービスに対する因果的な性能優位を示すデータではない。<a href="https://oulurepo.oulu.fi/handle/10024/51815">大学リポジトリ</a>・<a href="https://arxiv.org/abs/2401.11867">著者版</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="googlenetflixshopifyが実際に解いた問題">Google・Netflix・Shopifyが実際に解いた問題</h2>
+<table>
+<thead>
+<tr class="header">
+<th>組織・公表時点</th>
+<th>導入・公開された範囲</th>
+<th>取り入れられる判断</th>
+<th>導入コスト・読み取りの限界</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Google、Zanzibar、USENIX ATC 2019</td>
+<td>Googleの複数製品が使う共通認可。論文では3年間の本番運用でp95が10ms未満、可用性99.999%超と報告</td>
+<td>複数製品で同じポリシーと一貫性が求められる能力には、独立サービス化の動機がある</td>
+<td>認可に特化したデータモデル・整合性・運用能力が前提。Googleの全業務APIがDDDやHexagonalを採用する根拠にはならない。<a href="https://www.usenix.org/conference/atc19/presentation/pang">USENIX</a></td>
+</tr>
+<tr class="even">
+<td>Google、Service Weaver、2023</td>
+<td>Googleチームが公開したGo向けフレームワーク。コンポーネントを1バイナリに記述し、配備時の配置を選ぶ</td>
+<td>ソースコードの境界とプロセスの境界を別々に考える。教材では多数のモジュールを一つのSpringアプリに含める</td>
+<td>フレームワークの公開・設計提案。Google全社の標準やSpring/FastAPI向け製品という意味はない。<a href="https://opensource.googleblog.com/2023/03/introducing-service-weaver-framework-for-writing-distributed-applications.html?m=0">Google公式</a></td>
+</tr>
+<tr class="odd">
+<td>Google、API Improvement Proposals</td>
+<td>AIP-121が公開APIのリソース指向設計を定義。APIの利用者にとって安定したリソースと操作を表現</td>
+<td>受付番号・取得できる状態・再送応答を利用者から見た契約にする。内部は変更可能</td>
+<td>APIの設計指針は内部の集約やディレクトリを規定しない。この教材のAPIはAIP準拠を宣言していない。<a href="https://google.aip.dev/121">公式仕様</a></td>
+</tr>
+<tr class="even">
+<td>Netflix、Studio Workflows、2020</td>
+<td>制作管理アプリがgRPC、JSON API、GraphQL等に分散したデータを利用。既存データ源の入れ替えに備えHexagonalを採用</td>
+<td>変更が見えている境界に意味のあるポートを置く。本例なら決済先の応答とドメイン状態の変換</td>
+<td>アダプターの実装・契約テストが必要。動画再生基盤全体での採用という主張はできない。<a href="https://netflixtechblog.com/ready-for-changes-with-hexagonal-architecture-b315ec967749">Netflix TechBlog</a></td>
+</tr>
+<tr class="odd">
+<td>Netflix、SpinnakerのCloud Operations、2025年12月</td>
+<td>Temporal採用の経緯を公開。対象の一時的なデプロイ失敗率が4%から0.0001%に低下したと報告</td>
+<td>外部状態の変更・進捗確認・再試行を明示する。台帳確定後の応答喪失を試験する</td>
+<td>Netflixチームによる特定システムの改善値。一般APIの失敗率、全社の障害率、Temporal単体の普遍的効果ではない。<a href="https://netflixtechblog.com/how-temporal-powers-reliable-cloud-operations-at-netflix-73c69ccb5953">Netflix TechBlog</a></td>
+</tr>
+<tr class="even">
+<td>Shopify、コアモノリス、2019・2020</td>
+<td>単一コードベースを業務コンポーネントに分け、Packwerkの静的参照チェックをPRに組み込んだ</td>
+<td>境界を説明したら、壊したときにテストも落ちるようにする。本例のSpring ModulithとPython import検査が対応</td>
+<td>静的参照だけで動的アクセスや共有DBまで守れない。記事は当時の移行経過。<a href="https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity">設計の背景</a>・<a href="https://shopify.engineering/shopify-monolith">移行の経過</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="2026年の更新で実装に関係する点">2026年の更新で実装に関係する点</h2>
+<p>Spring Boot 4.2.0とSpring Modulith 2.2.0は2026年11月19日に正式公開された。Modulith 2.2では既定でリスナーの業務変更とイベント完了マークが同じリスナーTXに参加し、失敗と再試行を打ち切った状態も区別できる。外部のメール・決済事業者はこのDBトランザクションに参加しない。実装はJDK 21、Boot 4.2.0、Modulith 2.2.0に固定した。<a href="https://spring.io/blog/2026/11/19/spring-boot-4-2-0-available-now/">Bootの発表</a>・<a href="https://spring.io/blog/2026/11/19/spring-modulith-2-2-ga-2-1-3-and-2-0-10-released/">Modulithの発表</a></p>
+<p>FastAPIは0.165.0を使用。APIRouterでfeatureごとにHTTP入口を構成する。ルーターはコード整理の仕組みで、各機能が他の機能のDBを直接操作することまでは制限しない。<a href="https://pypi.org/project/fastapi/0.165.0/">配布版</a>・<a href="https://fastapi.tiangolo.com/tutorial/bigger-applications/">公式ガイド</a></p>
+<p>Next.jsは16.4.6、Reactは19.3.1を使用。App RouterのServer Componentがバックエンドから直接読み、Server Actionがフォーム更新を受ける。Server Componentから自アプリのRoute Handlerを経由するとHTTP往復が増える。ブラウザー以外にも独立したHTTP契約を公開したい場合にRoute Handlerが候補になる。<a href="https://github.com/vercel/next.js/releases/tag/v16.4.6">Next.jsリリース</a>・<a href="https://nextjs.org/docs/app/guides/backend-for-frontend">BFFガイド</a>・<a href="https://nextjs.org/docs/app/getting-started/mutating-data">更新処理</a></p>
+<p>DDD、Hexagonal、Saga、ユースケース駆動には長い歴史がある。近年の違いは、境界をテストできる道具、データ所有と配置条件を測る研究、障害後の再実行を支える仕組みに表れている。この教材で試せるのはローカルでの動作と障害回復であり、上記研究の性能再現や企業規模の負荷試験は含まない。</p>
+<p class="source"><a href="https://github.com/hjosugi/architecture/blob/main/docs/evidence.md">GitHubでこの原稿を開く ↗</a></p></article></main>
+<footer><div><a href="index.html">アプリケーション設計ノート</a><span>調査日 2026年11月29日</span><a href="https://github.com/hjosugi/architecture">ソースコード ↗</a></div></footer></body></html>

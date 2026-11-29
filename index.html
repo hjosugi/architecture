@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>言語別の実装と調査｜アプリケーション設計ノート</title><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ移動</a>
+<header class="mast"><div><a class="brand" href="index.html">アプリケーション設計ノート</a>
+<nav aria-label="主要ナビゲーション"><a href="research.html">論文・企業事例</a><a href="https://github.com/hjosugi/architecture">GitHub ↗</a></nav></div></header>
+<main id="main" class="home"><header class="intro"><div><h1>業務から選ぶ<br>アプリケーション設計</h1>
+    <p>研修予約と教材注文を題材に、シンプルなCRUDから、返金や決済の再試行までを実装で比べる。</p></div>
+    <aside class="example"><h2>1,001円の教材注文を取り消す</h2>
+    <dl><div><dt>注文後24時間未満</dt><dd>1,001<small>円</small></dd></div>
+    <div><dt>24時間以降</dt><dd>800<small>円</small></dd></div>
+    <div><dt>発送済み</dt><dd>取消不可</dd></div></dl>
+    <a href="functional.html">返金の条件と再送の扱いを読む →</a></aside></header>
+    <section aria-labelledby="by-lang"><h2 id="by-lang">言語別の実装</h2><div class="cards"><a class="card java" href="java.html"><span class="arrow" aria-hidden="true">↗</span><h3>Java</h3><span class="framework">Spring</span><p>JdbcClient、sealed型による返金判断、Spring Modulithによる境界の検証。</p></a><a class="card python" href="python.html"><span class="arrow" aria-hidden="true">↗</span><h3>Python</h3><span class="framework">FastAPI</span><p>関数で書くUseCase、SQLiteのロールバック、54件の操作履歴。</p></a><a class="card nextjs" href="nextjs.html"><span class="arrow" aria-hidden="true">↗</span><h3>TypeScript</h3><span class="framework">Next.js</span><p>Server Action、結果型による表示、2種類のAPIを使うブラウザー試験。</p></a></div></section>
+    <section aria-labelledby="by-topic"><h2 id="by-topic">設計と調査</h2><div class="topics"><a class="topic" href="patterns.html"><div><h3>ユースケースで設計を選ぶ</h3><p>CRUD、一覧、決済、モジュール間通知など10ケースの利点と代価。</p></div><span aria-hidden="true">→</span></a><a class="topic" href="composition.html"><div><h3>注文・在庫・決済を組み合わせる</h3><p>公開API、イベント、Saga、Queryを同じcheckoutで比較。</p></div><span aria-hidden="true">→</span></a><a class="topic" href="functional.html"><div><h3>Mockが増えたServiceを分ける</h3><p>取消だけにUseCaseを置く判断と、関数型を含む14手法の選び方。</p></div><span aria-hidden="true">→</span></a><a class="topic" href="research.html"><div><h3>論文と企業事例を読む</h3><p>2026年のDDD・API検査・障害回復の研究とGoogle、Netflix、Shopifyの実践。</p></div><span aria-hidden="true">→</span></a><a class="topic" href="lab.html"><div><h3>実験を再現する</h3><p>4種類の予約実装、並行再送、外部決済の応答喪失、ブラウザーE2E。</p></div><span aria-hidden="true">→</span></a></div></section></main>
+<footer><div><a href="index.html">アプリケーション設計ノート</a><span>調査日 2026年11月29日</span><a href="https://github.com/hjosugi/architecture">ソースコード ↗</a></div></footer></body></html>

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>機能の分割と合成｜アプリケーション設計ノート</title><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ移動</a>
+<header class="mast"><div><a class="brand" href="index.html">アプリケーション設計ノート</a>
+<nav aria-label="主要ナビゲーション"><a href="research.html">論文・企業事例</a><a href="https://github.com/hjosugi/architecture">GitHub ↗</a></nav></div></header>
+<main id="main" class="reader"><aside><nav class="sections" aria-label="ガイド一覧"><h2>言語別の実装</h2><a href="java.html">Java / Spring</a><a href="python.html">Python / FastAPI</a><a href="nextjs.html">TypeScript / Next.js</a><h2>設計と調査</h2><a href="patterns.html">ユースケース別の設計</a><a href="composition.html" aria-current="page">機能の分割と合成</a><a href="functional.html">関数型とUseCase</a><a href="research.html">論文と企業事例</a><a href="lab.html">実験・検証手順</a></nav></aside><article><h1 id="複数の機能を組み合わせる設計">複数の機能を組み合わせる設計</h1><details class="toc"><summary>このページの目次</summary><nav><a href="#分割合成カプセル化を別々に決める">分割・合成・カプセル化を別々に決める</a><a href="#依存はどちらを向くか">依存はどちらを向くか</a><a href="#決済が返らないを含めた合成">「決済が返らない」を含めた合成</a><a href="#循環が見つかったとき">循環が見つかったとき</a></nav></details>
+<p>「注文確定」は顧客の目的であり、「注文」「在庫」「決済」「配送」はそれぞれが判断とデータを持つ能力である。注文確定の仕様に「何を待ち、どこから再開し、いつ在庫を解放するか」が存在するなら、その判断を持つ<code>checkout</code>を機能として置く。別機能のデータを一度表示するだけなら、専用の読み取りクエリで足りる。</p>
+<h2 id="分割合成カプセル化を別々に決める">分割・合成・カプセル化を別々に決める</h2>
+<table>
+<thead>
+<tr class="header">
+<th>設計手法</th>
+<th>何を決めるか・実装例</th>
+<th>利点</th>
+<th>欠点・失敗例</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Functional Decomposition</td>
+<td>「教材を購入する」→準備・在庫確保・支払い・発送という機能木を描く。各工程はCheckoutProcessで確認できる</td>
+<td>要件の漏れを発見しやすい</td>
+<td>木をそのままパッケージにすると、在庫確保が購入・取消の両方に現れる。共通の能力には一人の所有者を決める</td>
+</tr>
+<tr class="even">
+<td>Business Capability Decomposition</td>
+<td>在庫が引当量・解放を、配送が発送予定を所有する</td>
+<td>組織や複数のユースケースをまたいでも責任が分かる</td>
+<td>業務能力を細分化するほど横断調整が増える。能力とデプロイ単位は別に決める</td>
+</tr>
+<tr class="odd">
+<td>Strategic DDD / Context Map</td>
+<td>注文側の<code>PAID</code>、決済先の<code>APPROVED</code>、配送側の<code>SCHEDULED</code>を区別し、HTTPアダプターが翻訳する</td>
+<td>同じ「完了」が別の事実を指す誤解を防ぐ</td>
+<td>名前の置き換えだけでは境界が曖昧。モデル・データ・変更責任まで明らかにする</td>
+</tr>
+<tr class="even">
+<td>Package by Feature / Vertical Slice</td>
+<td>研修案内の編集、予約、注文確定など、利用者から見た変更単位にまとめる</td>
+<td>小さな要求を端から端まで追いやすい</td>
+<td>在庫の不変条件を各スライスに再実装すると乖離する。所有モジュールを通して使う</td>
+</tr>
+<tr class="odd">
+<td>Package by Component / Component-Based Architecture</td>
+<td>在庫は<code>KitStock.hold/release</code>を公開し、在庫行やSQLを隠す。注文機能は<code>CheckoutOrders</code>を公開</td>
+<td>実装を交換・修正する際の影響範囲が見える。公開する具象クラスでも成立</td>
+<td>共通化だけを目的にInterfaceを量産すると変更経路が長くなる。公開面を小さく保つ</td>
+</tr>
+<tr class="even">
+<td>Service Layer / Application Service</td>
+<td>CheckoutProcessが手順とローカルトランザクションを調整し、割引と注文遷移はOrderに置く</td>
+<td>UI・HTTP・再開操作で手順を再利用できる</td>
+<td>すべての分岐とSQLをサービスに集めると巨大化する。業務判断の帰属先を見直す</td>
+</tr>
+<tr class="odd">
+<td>Orchestration</td>
+<td>checkoutが在庫、注文、決済の成否を受けて次工程を選ぶ</td>
+<td>順序・補償・停止理由を一つの状態で説明できる</td>
+<td>調整役に各機能の詳細まで入ると結合が高まる。各サービスの公開操作だけを使う</td>
+</tr>
+<tr class="even">
+<td>Event-driven / Choreography</td>
+<td><code>CheckoutCompleted</code>に通知が、<code>OrderPaid</code>に集計が反応する</td>
+<td>発行側から下流の名前を外せる。事後処理を追加しやすい</td>
+<td>イベントだけで長い処理をつなぐと、全体の進捗や補償責任を追いにくい。相関IDと所有者が必要</td>
+</tr>
+<tr class="odd">
+<td>Cross-feature Query / Read Model</td>
+<td>決済済み台帳と予約集計をreportingモジュールが持つ。Next.jsは表示用APIを読む</td>
+<td>更新用Serviceを順に呼ぶN+1を避け、表示向けの列・集約を選べる</td>
+<td>投影には遅延と再構築の負担。共有DB上の直接JOINを選ぶなら、許可するビュー・列の互換性を約束する</td>
+</tr>
+<tr class="even">
+<td>Saga / Process Manager</td>
+<td>ローカルTXをつなぎ、確定した否決を在庫解放で補償する。checkout行が現在地を保持</td>
+<td>外部I/O中にDBロックを持たず、再送・再起動に耐えられる</td>
+<td>グローバルな即時ロールバックはできない。返金・取消は新しい業務操作。応答不明には照合が必要</td>
+</tr>
+<tr class="odd">
+<td>Workflow Architecture / Durable Execution</td>
+<td>教材ではDBのphaseと明示的なresumeで再開する。長いタイマーや多数の分岐を管理する製品例がTemporal</td>
+<td>長時間の業務状態をプロセスのメモリから切り離せる</td>
+<td>手作りの状態機械には再開運用が必要。エンジン導入時には履歴互換性・Activityの冪等性・基盤の運用が増える</td>
+</tr>
+<tr class="even">
+<td>Modular Monolith</td>
+<td>在庫・注文・配送などを1つのSpringアプリに含める。許可依存と内部参照をテストする</td>
+<td>同じDBのローカルTXを共有でき、運用単位も少ない</td>
+<td>共有DBの横断更新、独立スケール、障害分離が課題になる。別配備が必要な決済先はHTTP境界に置いた</td>
+</tr>
+</tbody>
+</table>
+<p>情報隠蔽を議論したParnasの原典は、工程順の分割と変更され得る設計判断を隠す分割の違いを示す。能力分割とユースケース駆動の双方が必要になる理由を、この視点から読める。<a href="https://doi.org/10.1145/361598.361623">Parnas, 1972</a>・<a href="https://microservices.io/patterns/decomposition/decompose-by-business-capability.html">Decompose by business capability</a>・<a href="https://c4model.com/abstractions/component">C4のComponent</a>・<a href="https://martinfowler.com/eaaCatalog/serviceLayer.html">Service Layer</a>・<a href="https://www.enterpriseintegrationpatterns.com/patterns/messaging/ProcessManager.html">Process Manager</a>・<a href="https://microservices.io/patterns/data/saga.html">Saga</a></p>
+<h2 id="依存はどちらを向くか">依存はどちらを向くか</h2>
+<table>
+<thead>
+<tr class="header">
+<th>呼ぶ側</th>
+<th>公開される契約</th>
+<th>呼ばれる側が所有するもの</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>checkout</td>
+<td>CheckoutOrders.prepare / collect / cancelUnpaid</td>
+<td>ordersが注文状態・割引・取消可能性を持つ</td>
+</tr>
+<tr class="even">
+<td>checkout</td>
+<td>KitStock.hold / release</td>
+<td>inventoryが残数・引当行・ロック順を持つ</td>
+</tr>
+<tr class="odd">
+<td>orders</td>
+<td>PaymentGateway.charge</td>
+<td>HTTPアダプターが外部形式とタイムアウトを翻訳。別プロセスの決済先が請求台帳を持つ</td>
+</tr>
+<tr class="even">
+<td>checkout</td>
+<td>Shipping.schedule</td>
+<td>shippingが発送予定の一意性を持つ</td>
+</tr>
+<tr class="odd">
+<td>notification</td>
+<td>CheckoutCompletedの事実</td>
+<td>notificationが確認メッセージの記録を持つ</td>
+</tr>
+<tr class="even">
+<td>reporting</td>
+<td>BookingFeed / OrderPaid</td>
+<td>reportingが読み取り側のデータを持つ</td>
+</tr>
+</tbody>
+</table>
+<p>呼び出し側が今すぐ答えを必要とする場合は、同じプロセスの公開Serviceを直接呼べる。Javaのpackage-privateは<strong>同じパッケージ</strong>だけからアクセスできる。子パッケージも別パッケージなので、<code>orders</code>から<code>orders.internal</code>のpackage-private型を直接参照する設計にはできない。ここでは子の実装が親の公開契約を実装する。Spring Modulithでは、ルートの公開型が原則として公開API、サブパッケージが内部となる。例外を公開するときはNamed Interfaceを検討する。<a href="https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html#jls-6.6">Java言語仕様 §6.6</a>・<a href="https://docs.spring.io/spring-modulith/reference/fundamentals.html">Spring Modulithのモジュール</a>・<a href="https://docs.spring.io/spring-modulith/reference/verification.html">構造検証</a></p>
+<p>この実装のcheckoutが直接使えるSpringモジュールは<code>orders</code>、<code>inventory</code>、<code>shipping</code>。決済先は注文の支払いポートの先にあり、通知はcheckoutが発行した事実を購読する。Javaはビルド中に<code>ApplicationModules.verify()</code>を実行し、Pythonの静的importテストはreportingから<code>booking.public</code>への依存を許可する。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/checkout/package-info.java">依存宣言</a>・<a href="https://github.com/hjosugi/architecture/blob/main/java/src/test/java/designs/ModuleTest.java">Javaの検証</a>・<a href="https://github.com/hjosugi/architecture/blob/main/python/api/tests/test_design.py">Pythonの検証</a></p>
+<h2 id="決済が返らないを含めた合成">「決済が返らない」を含めた合成</h2>
+<table><caption>注文確定の状態遷移</caption><thead><tr><th>現在</th><th>条件・操作</th><th>次の状態</th></tr></thead><tbody><tr><td>開始</td><td>受付</td><td>STARTED</td></tr><tr><td>STARTED</td><td>在庫不足・注文取消</td><td>REJECTED_STOCK</td></tr><tr><td>STARTED</td><td>引当と進捗を保存</td><td>AWAITING_PAYMENT</td></tr><tr><td>AWAITING_PAYMENT</td><td>応答不明・同じキーで照会相当の再送</td><td>AWAITING_PAYMENT</td></tr><tr><td>AWAITING_PAYMENT</td><td>否決確定・引当解放</td><td>REJECTED_PAYMENT</td></tr><tr><td>AWAITING_PAYMENT</td><td>承認確認・発送予定と通知意図を保存</td><td>COMPLETE</td></tr></tbody></table>
+<table>
+<thead>
+<tr class="header">
+<th>失敗地点</th>
+<th>DBに残る事実</th>
+<th>次の動作</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>注文準備・在庫更新中</td>
+<td>同じDBの未コミット変更はロールバック。checkoutの開始行は残る</td>
+<td>同じIDで再開する。在庫と注文の準備を同じローカルTXで再試行</td>
+</tr>
+<tr class="even">
+<td>決済先が請求を記録した直後に応答を喪失</td>
+<td>在庫は引当済み、注文はPAYMENT_PENDING、checkoutはAWAITING_PAYMENT</td>
+<td>同じ注文ID・同じ金額で再送し、決済台帳の既存結果を受け取る。ここで在庫を解放すると、課金済みの注文を履行できなくなる</td>
+</tr>
+<tr class="odd">
+<td>決済が明示的に否決</td>
+<td>注文はDECLINED</td>
+<td>在庫解放とREJECTED_PAYMENTへの遷移を同じTXにする。二度目のresumeでも在庫は増えない</td>
+</tr>
+<tr class="even">
+<td>支払い成功後、発送予定の保存前に停止</td>
+<td>注文はPAID、checkoutはAWAITING_PAYMENT</td>
+<td>再開時に支払済み状態から続行し、発送予定・COMPLETE・イベント記録を同時にコミット</td>
+</tr>
+<tr class="odd">
+<td>通知・集計の保存後に再配信</td>
+<td>通知キーまたは適用済みイベントIDが残る</td>
+<td>同じキーへの再適用で二重計上を防ぐ。実メールへの拡張時にはプロバイダー側の冪等性も定める</td>
+</tr>
+</tbody>
+</table>
+<p>ここでの発送は自社DBへの予定登録であり、補償は未履行の在庫引当の解放である。配送業者が実際に出荷した後の取消には、返品・返金など別の業務フローが必要になる。現在の再開は同一PUTまたはresume APIで駆動する。期限切れ引当、自動再試行ジョブ、実決済の照合を追加する場合も、まず状態・キー・再開条件を決める。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/checkout/CheckoutProcess.java">オーケストレーター</a>・<a href="https://github.com/hjosugi/architecture/blob/main/qa/checkout_recovery.py">2プロセスの再起動テスト</a></p>
+<h2 id="循環が見つかったとき">循環が見つかったとき</h2>
+<ol type="1">
+<li><strong>注文→在庫→注文</strong>の両方向が「次に何をするか」の判断なら、順序をcheckoutに移す。在庫は引当の可否を返し、注文の状態を操作しない。</li>
+<li>在庫から注文への依存が完了後の通知だけなら、事実をイベントで公開し、受信者が処理する。読み取り用途なら公開Queryまたは投影にする。</li>
+<li>両方が常に同じ条件を同じ瞬間に守り、同じ担当者が一緒に変更しているなら、集約・モジュールの統合も候補にする。共有関数を切り出す場合は、意味が両側で本当に一致するか確認する。</li>
+<li><code>shared</code>にOrder、Inventory、Paymentの全エンティティを移すと、依存グラフだけがきれいになり、変更は依然伝播する。共有する業務語には所有者・互換性・変更手順を持たせる。</li>
+</ol>
+<p>同一DBなら同期合成＋一つのローカルTXが最も簡単な場合がある。異なるDBや外部事業者にまたがるときに、保持できるロック・見える事実・補償できる範囲を引き直す。<a href="https://microservices.io/patterns/data/saga.html">Sagaのアイソレーション上の注意</a></p>
+<p class="source"><a href="https://github.com/hjosugi/architecture/blob/main/docs/composition.md">GitHubでこの原稿を開く ↗</a></p></article></main>
+<footer><div><a href="index.html">アプリケーション設計ノート</a><span>調査日 2026年11月29日</span><a href="https://github.com/hjosugi/architecture">ソースコード ↗</a></div></footer></body></html>

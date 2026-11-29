@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>実験・検証手順｜アプリケーション設計ノート</title><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ移動</a>
+<header class="mast"><div><a class="brand" href="index.html">アプリケーション設計ノート</a>
+<nav aria-label="主要ナビゲーション"><a href="research.html">論文・企業事例</a><a href="https://github.com/hjosugi/architecture">GitHub ↗</a></nav></div></header>
+<main id="main" class="reader"><aside><nav class="sections" aria-label="ガイド一覧"><h2>言語別の実装</h2><a href="java.html">Java / Spring</a><a href="python.html">Python / FastAPI</a><a href="nextjs.html">TypeScript / Next.js</a><h2>設計と調査</h2><a href="patterns.html">ユースケース別の設計</a><a href="composition.html">機能の分割と合成</a><a href="functional.html">関数型とUseCase</a><a href="research.html">論文と企業事例</a><a href="lab.html" aria-current="page">実験・検証手順</a></nav></aside><article><h1 id="実験手順とコードの読み方">実験手順とコードの読み方</h1><details class="toc"><summary>このページの目次</summary><nav><a href="#1-同じ予約を4方式で比較する">1. 同じ予約を4方式で比較する</a><a href="#2-ユースケース記述から契約テストへ">2. ユースケース記述から契約テストへ</a><a href="#3-nextjsで予約しダッシュボードで集計を見る">3. Next.jsで予約し、ダッシュボードで集計を見る</a><a href="#4-決済在庫配送通知を実際に組み合わせる">4. 決済・在庫・配送・通知を実際に組み合わせる</a><a href="#5-何のテストが何を保証するか">5. 何のテストが何を保証するか</a><a href="#6-両言語で同じ教材注文を取り消す">6. 両言語で同じ教材注文を取り消す</a><a href="#検証記録">検証記録</a></nav></details>
+<p>出発点はリポジトリのルート。JDK 21、Maven 3.9、Python 3.12、Node.js 24で検証する。予約APIはSpringとFastAPIのどちらかを選ぶ。FastAPIの予約サービスと独立決済シミュレーターは別アプリで、それぞれ自分のDBファイルを使う。</p>
+<h2 id="1-同じ予約を4方式で比較する">1. 同じ予約を4方式で比較する</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> venv .venv</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="bu">.</span> .venv/bin/activate</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install <span class="at">-r</span> python/api/requirements.txt</span></code></pre></div>
+<p>仮想環境を有効にしたまま、リポジトリルートから次のテストを実行する。</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">(</span><span class="bu">cd</span> python/api <span class="kw">&amp;&amp;</span> <span class="ex">python</span> <span class="at">-m</span> unittest discover <span class="at">-s</span> tests <span class="at">-v</span><span class="kw">)</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> qa/verify.py python</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">mvn</span> <span class="at">-f</span> java/pom.xml package</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> qa/verify.py java</span></code></pre></div>
+<p><code>qa/verify.py</code>は空きポートと一時DBを用意し、各バックエンドを実プロセスで起動する。4方式が同じ54件のHTTP検査を通る。両言語で計432件の検査となる。同じ検査を8構成に適用した数である。並行要求は1検査内で複数送るので、実際のHTTP要求数とは異なる。<a href="https://github.com/hjosugi/architecture/blob/main/qa/contract.py">共通シナリオ</a></p>
+<p>手動で実行する場合は、いずれかのバックエンドを別ターミナルで起動する。</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">(</span><span class="bu">cd</span> python/api <span class="kw">&amp;&amp;</span> <span class="va">BOOKING_STYLE</span><span class="op">=</span>functional <span class="ex">python</span> <span class="at">-m</span> uvicorn app:app <span class="at">--host</span> 127.0.0.1 <span class="at">--port</span> 8000<span class="kw">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">(</span><span class="bu">cd</span> java <span class="kw">&amp;&amp;</span> <span class="va">BOOKING_STYLE</span><span class="op">=</span>aggregate <span class="ex">java</span> <span class="at">-jar</span> target/designs-1.0.0.jar<span class="kw">)</span></span></code></pre></div>
+<p>FastAPIは8000、Springは8080を使う。どちらも既定でローカル待ち受けとなる。PythonのDBパスは<code>BOOKING_DB</code>、SpringのH2 URLは<code>BOOKING_JDBC_URL</code>で変更できる。データは再起動後も維持される。初期状態で試すには新しいファイル名を指定する。</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> http://127.0.0.1:8000/slots/studio</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-H</span> <span class="st">&#39;Content-Type: application/json&#39;</span> <span class="at">-d</span> <span class="st">&#39;{&quot;requestId&quot;:&quot;demo-01&quot;,&quot;seats&quot;:2}&#39;</span> http://127.0.0.1:8000/slots/studio/reservations</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> http://127.0.0.1:8000/reports/studio</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-X</span> POST http://127.0.0.1:8000/reports/refresh</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> http://127.0.0.1:8000/reports/studio</span></code></pre></div>
+<p>新しいDBで予約前は残席6・1回の上限2。2席予約すると残席4、集計は更新前0席・更新後2席。同じ受付番号と席数を再送すると最初の成功応答を返し、変更後の残席からさらに2席を引かない。</p>
+<h2 id="2-ユースケース記述から契約テストへ">2. ユースケース記述から契約テストへ</h2>
+<table>
+<thead>
+<tr class="header">
+<th>アクター・目的</th>
+<th>前提・入力</th>
+<th>観測できる結果・担当</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>参加者が3席予約</td>
+<td>一般研修は残席8・上限4、少人数研修は残席6・上限2</td>
+<td>一般は200で残席5。少人数は422 <code>invalid_group</code>。この差が「一律4席→研修別上限」という仕様変更の受入例</td>
+</tr>
+<tr class="even">
+<td>参加者が二度クリック</td>
+<td>同一研修・同じrequestId・同じ席数を8並列送信</td>
+<td>8応答が同じ受付内容。予約・減算・Outboxは1件</td>
+</tr>
+<tr class="odd">
+<td>異なる2人以上が最後の1席を希望</td>
+<td>同じ研修に異なるrequestIdを8並列送信</td>
+<td>成功1件、残り7件は409 <code>sold_out</code></td>
+</tr>
+<tr class="even">
+<td>同じ受付番号で人数が変わる</td>
+<td>成功済みのrequestIdで別の席数を送る</td>
+<td>409 <code>key_conflict</code>。一意キーは研修ごとなので別の研修では再利用可能</td>
+</tr>
+<tr class="odd">
+<td>受付後に入力内容を確認</td>
+<td>別予約が入り、現在残席が変化した後に最初の予約を再送</td>
+<td>最初に返した<code>remaining</code>を復元。現在値はGETで取得</td>
+</tr>
+<tr class="even">
+<td>案内担当者が注意書きを変更</td>
+<td>PUT /catalog/notes/{slug}</td>
+<td>SQLで保存。GETで取得、DELETEは再実行可。一覧は<code>?q=one&amp;after=abc</code>の部分一致とslugカーソル。1ページ20件</td>
+</tr>
+<tr class="odd">
+<td>担当者が予約数を集計</td>
+<td>予約成立後、投影は未実行</td>
+<td>POST /reports/refreshで最大100件反映。再実行しても加算しない。未登録の研修キーのレポートは0</td>
+</tr>
+<tr class="even">
+<td>注文者が教材を購入</td>
+<td>在庫・注文・独立決済・発送・通知が参加</td>
+<td>決済不明なら引当を保持。承認時に発送予定、否決時に引当解放。<a href="https://github.com/hjosugi/architecture/blob/main/qa/checkout_recovery.py">checkoutの試験</a></td>
+</tr>
+</tbody>
+</table>
+<p>業務の上限違反は422、在庫・受付キー衝突は409、無効なJSON項目・型は400、存在しない研修は404。Springは研修行に<code>SELECT … FOR UPDATE</code>、SQLiteは<code>BEGIN IMMEDIATE</code>を使う。SQLiteでは異なる研修への書き込みも直列化されるので、高い並行性能をこの比較から推定できない。</p>
+<p><strong>仕様をもう一度変えてみる。</strong> 「少人数研修だけ3席まで」にするなら、既存DBでは所有モジュールの移行SQL <code>UPDATE slots SET group_limit=3 WHERE slot='studio'</code>を実行する。新規DBは各初期化SQLのstudio行を変更する。4方式は上限を研修データから受け取るので、HTTP/決済/通知の実装には変更が及ばない。一方で「同一参加者は1日通算4席」なら、参加者ID・日付と時間帯の定義・別研修をまたぐロックまたは一意制約が必要になる。現在の集約と受付キーだけでは表現できない。機能をまたぐ制約は境界を見直すきっかけになる。</p>
+<h2 id="3-nextjsで予約しダッシュボードで集計を見る">3. Next.jsで予約し、ダッシュボードで集計を見る</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> typescript</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> ci</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> test</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> run build</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="va">BOOKING_API_URL</span><span class="op">=</span>http://127.0.0.1:8000 <span class="ex">npm</span> start</span></code></pre></div>
+<p>ブラウザーで <code>座席予約 (http://127.0.0.1:3000/)</code> と <code>研修別集計 (http://127.0.0.1:3000/dashboard)</code> を開く。Springを選ぶ場合はURLのポートを8080に変える。SSRがバックエンドへ直接GETし、Server ActionがPOSTする。少人数研修で2席予約した後、集計画面で更新すると「0席→2席」を確認できる。</p>
+<table>
+<thead>
+<tr class="header">
+<th>境界</th>
+<th>コードが担当するもの</th>
+<th>利点・代価</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Server Component</td>
+<td>研修と集計の取得。残席は<code>cache: "no-store"</code></td>
+<td>ブラウザーにバックエンドの接続先を配らずに済む。表示ごとに読み取りの待ち時間が生じる</td>
+</tr>
+<tr class="even">
+<td>Client Component</td>
+<td>フォームの送信中状態、エラー、同じ受付番号で再送するUI</td>
+<td>入力操作を保てる。業務の上限を画面へ複製すると、バックエンドと不整合になる</td>
+</tr>
+<tr class="odd">
+<td>Server Action / BFF</td>
+<td>入力形状の検証、固定したホストへの送信、日本語メッセージへの変換</td>
+<td>画面に合うAPIを作れる。タイムアウト後に新しいキーを生成すると二重予約の恐れがある</td>
+</tr>
+<tr class="even">
+<td>Spring / FastAPI</td>
+<td>研修別上限、残席、受付の冪等性、投影イベントのDBコミット</td>
+<td>UI以外の入口も同じ規則を使える。HTTP失敗時の意味を明示する必要がある</td>
+</tr>
+</tbody>
+</table>
+<p>通信結果が不明なときは同じフォーム内で受付番号と席数を保持する。ページ再読み込みや別端末をまたいで未確認操作を引き継ぐUXは本サンプルの範囲外。ローカル実験用に認証・利用者別の認可を省いている。公開サービスで使う場合はNext.jsのServer ActionとAPI双方で権限を検証する。<a href="https://nextjs.org/docs/app/getting-started/mutating-data">Next.jsのServer Functions</a></p>
+<p>ブラウザーE2Eは新規DBと一時ポートでAPI・Next.jsを起動・終了する。リポジトリルートでPython仮想環境を有効化し、SpringのJARとNext.jsのビルドを用意した後に実行する。</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> typescript</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">npx</span> playwright install chromium</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> run test:e2e</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="va">UI_BACKEND</span><span class="op">=</span>java <span class="ex">npm</span> run test:e2e</span></code></pre></div>
+<p>既存の対応Chromiumを使う場合は実行ファイルを<code>CHROMIUM_PATH</code>に指定できる。Pythonは<code>PYTHON</code>で指定できる。<a href="https://github.com/hjosugi/architecture/blob/main/typescript/test/web-e2e.mjs">E2Eテスト</a></p>
+<h2 id="4-決済在庫配送通知を実際に組み合わせる">4. 決済・在庫・配送・通知を実際に組み合わせる</h2>
+<div class="sourceCode" id="cb8"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> qa/checkout_recovery.py</span></code></pre></div>
+<p>SpringのJARとPython仮想環境があれば、独立決済プロセス、Springアプリ、2つの一時DBをテスト自身が用意する。応答喪失→両プロセス再起動→同一IDで4並列再送を行い、請求件数・在庫数・発送予定・通知・支払集計まで確認する。否決と在庫不足も通す。</p>
+<p>手動ならSpringを8080で起動し、別ターミナルで決済サービスを起動する。<code>SIMULATE_LOST_REPLY=1</code>を設定すると新規の請求結果を保存した直後だけ503を返す。</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">(</span><span class="bu">cd</span> python/payment-provider <span class="kw">&amp;&amp;</span> <span class="va">SIMULATE_LOST_REPLY</span><span class="op">=</span>1 <span class="ex">python</span> <span class="at">-m</span> uvicorn app:app <span class="at">--host</span> 127.0.0.1 <span class="at">--port</span> 8091<span class="kw">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-X</span> PUT <span class="at">-H</span> <span class="st">&#39;Content-Type: application/json&#39;</span> <span class="at">-d</span> <span class="st">&#39;{&quot;units&quot;:2,&quot;unitYen&quot;:4800}&#39;</span> http://127.0.0.1:8080/checkouts/first</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> http://127.0.0.1:8080/checkouts/first</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-X</span> POST http://127.0.0.1:8080/checkouts/first/resume</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> http://127.0.0.1:8080/shipments/first</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> http://127.0.0.1:8080/notifications/first</span></code></pre></div>
+<p>在庫の初期値は教材キット12個。10個以上の注文は小計の10%を円単位で切り捨てて値引きする。模擬決済は請求額10万円以下を承認し、それを超えると否決する。ここでの単価はテスト用の入力である。実ECではサーバー側の見積・商品台帳の価格を使う。直接作成した注文では<code>PUT /orders/{id}</code>、<code>POST …/confirm</code>、<code>POST …/pay</code>、<code>POST …/cancel</code>で遷移を試せる。checkout所有の注文は<code>co_</code>で始まり、外部の注文操作による上書きを防ぐ。</p>
+<h2 id="5-何のテストが何を保証するか">5. 何のテストが何を保証するか</h2>
+<table>
+<thead>
+<tr class="header">
+<th>検証</th>
+<th>観察すること</th>
+<th>限界</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>両バックエンドの共通HTTP契約</td>
+<td>ルールの同値性、エラー形式、競合時の在庫・再送、読み取り側への反映</td>
+<td>本番DBの分離レベルや負荷分布は別途評価する</td>
+</tr>
+<tr class="even">
+<td>Pythonの障害注入</td>
+<td>Outbox書き込み失敗時に予約全体がロールバック。集計適用後・送達確認前に停止しても二重計上しない</td>
+<td>テストはローカルDBでの障害・再接続</td>
+</tr>
+<tr class="odd">
+<td>Springのモジュール検証・リスナー再送</td>
+<td>禁止された型依存の検出。投影先の書き込みを意図的に失敗させ、Registry経由で再送する</td>
+<td>通常の同期イベントログは永続配信されない</td>
+</tr>
+<tr class="even">
+<td>ブラウザーとServer Action</td>
+<td>実フォームから席数を送信し残席が更新され、集計画面の明示更新で投影が追い付く</td>
+<td>ローカルChromiumでの経路</td>
+</tr>
+<tr class="odd">
+<td>別プロセスの決済</td>
+<td>先方では成功・呼び元では不明という状態からの再開、在庫解放、同じ請求キー</td>
+<td>実決済・実物流との契約、期限切れ・返金・自動照合は実装対象外</td>
+</tr>
+</tbody>
+</table>
+<p>実務のバッチに置き換えるなら、「1レコードの変換・集計規則」は純粋関数に、「ファイル取得・チェックポイント・書き込み」はShellに、「再実行時の重複防止」は永続層に置くと、同じ整理が使える。変換ルールの変更と、失敗したジョブの再開を別々に試験できる。</p>
+<h2 id="6-両言語で同じ教材注文を取り消す">6. 両言語で同じ教材注文を取り消す</h2>
+<p><code>POST /ticket-orders/late/cancel</code> は <code>{"orderId":"late","refundYen":800}</code>。新規DBでは <code>recent</code> が1,001円、<code>shipped</code> は409。注文の所有境界は教材取消用の台帳で、既存の外部決済付き <code>/checkouts</code> とは別の取引である。時刻はサーバー側で読み、フォームから金額と時刻を受け取らない。並行再送とHTTP形式は共通契約に含まれる。<a href="java.html">Java</a>・<a href="python.html">Python</a>・<a href="nextjs.html">Next.js</a></p>
+<h2 id="検証記録">検証記録</h2>
+<p>2026年11月29日、Spring Boot 4.2.0、Spring Modulith 2.2.0、FastAPI 0.165.0、Next.js 16.4.6で実行。Javaの8テスト、Pythonの7テスト（うち1件で54履歴）、Next.jsの5ユニットテスト、2バックエンド×4方式の共通HTTP契約、両バックエンドへのブラウザーE2E、独立決済を含むプロセス再起動テストを通した。テスト用に起動したサーバーは各実験終了時に停止する。</p>
+<p class="source"><a href="https://github.com/hjosugi/architecture/blob/main/docs/lab.md">GitHubでこの原稿を開く ↗</a></p></article></main>
+<footer><div><a href="index.html">アプリケーション設計ノート</a><span>調査日 2026年11月29日</span><a href="https://github.com/hjosugi/architecture">ソースコード ↗</a></div></footer></body></html>

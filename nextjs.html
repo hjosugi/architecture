@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TypeScript / Next.js｜アプリケーション設計ノート</title><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ移動</a>
+<header class="mast"><div><a class="brand" href="index.html">アプリケーション設計ノート</a>
+<nav aria-label="主要ナビゲーション"><a href="research.html">論文・企業事例</a><a href="https://github.com/hjosugi/architecture">GitHub ↗</a></nav></div></header>
+<main id="main" class="reader"><aside><nav class="sections" aria-label="ガイド一覧"><h2>言語別の実装</h2><a href="java.html">Java / Spring</a><a href="python.html">Python / FastAPI</a><a href="nextjs.html" aria-current="page">TypeScript / Next.js</a><h2>設計と調査</h2><a href="patterns.html">ユースケース別の設計</a><a href="composition.html">機能の分割と合成</a><a href="functional.html">関数型とUseCase</a><a href="research.html">論文と企業事例</a><a href="lab.html">実験・検証手順</a></nav></aside><article><h1 id="typescript--nextjsで設計する">TypeScript / Next.jsで設計する</h1><details class="toc"><summary>このページの目次</summary><nav><a href="#画面でのvertical-slice">画面でのVertical Slice</a><a href="#どのテストをどこで書くか">どのテストをどこで書くか</a><a href="#再現する">再現する</a></nav></details>
+<p>取消画面が所有するのは「何を送信し、どの結果を利用者に伝えるか」。24時間の返金規則はSpringまたはFastAPIが所有する。フロントエンドに同じ80%の式を書くと、ポリシーの変更日に表示と実際の台帳が食い違う。</p>
+<h2 id="画面でのvertical-slice">画面でのVertical Slice</h2>
+<table>
+<thead>
+<tr class="header">
+<th>場所</th>
+<th>責務</th>
+<th>利点と代価</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://github.com/hjosugi/architecture/blob/main/typescript/app/cancellations/page.tsx">cancellations/page.tsx</a></td>
+<td>取消ページの外枠をServer Componentで返す</td>
+<td>初期HTMLに説明を載せられる。送信と再送は操作可能な子に渡す</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/hjosugi/architecture/blob/main/typescript/app/cancellations/form.tsx">cancellations/form.tsx</a></td>
+<td>注文選択、送信中、返金済み、拒否、結果不明を表示</td>
+<td>判別可能なunionで各状態の表示を追える。UIの状態から返金の成功は推測できない</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/hjosugi/architecture/blob/main/typescript/app/cancellations/actions.ts">cancellations/actions.ts</a></td>
+<td>Server Actionで注文IDを検証し、固定されたAPIホストにPOST</td>
+<td>接続先をサーバー側に置ける。タイムアウト時は同じ注文IDで再送する</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/hjosugi/architecture/blob/main/typescript/app/cancellations/result.ts">cancellations/result.ts</a></td>
+<td>実行時には未知のJSONを受け、HTTPステータス・注文ID・整数円を検査し表示用のunionを返す</td>
+<td>表示判断のテストをfetchのMockなしで書ける。サーバーのI/Oは別に確かめる</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/hjosugi/architecture/blob/main/typescript/app/dashboard/page.jsx">dashboard/page.jsx</a></td>
+<td>Server Componentで読み取りモデルを表示</td>
+<td>クエリの形を画面に合わせられる。集計更新までは受付済みの予約が見えない</td>
+</tr>
+</tbody>
+</table>
+<p>新規の取消スライスはTypeScript。既存の予約・集計画面はJavaScript/JSXで、同じApp Router内で併用する。Server Actionにも外部入力が届くので、公開アプリにする際は利用者・注文所有権の検証を置く。ローカル教材では認証を省き、公開サイトには調査とソースを掲載する。<a href="https://nextjs.org/docs/app/getting-started/mutating-data">Next.jsの更新処理</a>・<a href="https://nextjs.org/docs/app/guides/backend-for-frontend">Next.jsのBFF</a></p>
+<h2 id="どのテストをどこで書くか">どのテストをどこで書くか</h2>
+<table>
+<thead>
+<tr class="header">
+<th>ケース</th>
+<th>確認するもの</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>金額が0円 / 別注文のレシート / 不正な金額</td>
+<td>純粋関数に値を渡す。0を正当な金額として受け取り、別注文の応答を結果不明にする</td>
+</tr>
+<tr class="even">
+<td>確定後に応答が途切れる</td>
+<td>Server Actionは確定を断言せず、同じ注文で再送できると伝える。元の金額の復元・二重記帳防止はバックエンドで検証する</td>
+</tr>
+<tr class="odd">
+<td>SpringからFastAPIへの接続先変更</td>
+<td>同じPlaywrightシナリオを両方に実行。予約、集計更新、取消の800円表示、発送済みの拒否をブラウザーで操作する</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://github.com/hjosugi/architecture/blob/main/typescript/test/cancellation.test.mjs">表示判断の単体テスト</a>・<a href="https://github.com/hjosugi/architecture/blob/main/typescript/test/web-e2e.mjs">ブラウザーE2E</a></p>
+<h2 id="再現する">再現する</h2>
+<p>Node.js 24で検証した。リポジトリルートから次を実行する。起動済みAPIを <code>BOOKING_API_URL</code> で指定し、<code>http://127.0.0.1:3000/cancellations</code> を開く。Springならポートは8080。</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> typescript</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> ci</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> test</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> run build</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="va">BOOKING_API_URL</span><span class="op">=</span>http://127.0.0.1:8000 <span class="ex">npm</span> start</span></code></pre></div>
+<p class="source"><a href="https://github.com/hjosugi/architecture/blob/main/typescript/README.md">GitHubでこの原稿を開く ↗</a></p></article></main>
+<footer><div><a href="index.html">アプリケーション設計ノート</a><span>調査日 2026年11月29日</span><a href="https://github.com/hjosugi/architecture">ソースコード ↗</a></div></footer></body></html>

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ユースケース別の設計｜アプリケーション設計ノート</title><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ移動</a>
+<header class="mast"><div><a class="brand" href="index.html">アプリケーション設計ノート</a>
+<nav aria-label="主要ナビゲーション"><a href="research.html">論文・企業事例</a><a href="https://github.com/hjosugi/architecture">GitHub ↗</a></nav></div></header>
+<main id="main" class="reader"><aside><nav class="sections" aria-label="ガイド一覧"><h2>言語別の実装</h2><a href="java.html">Java / Spring</a><a href="python.html">Python / FastAPI</a><a href="nextjs.html">TypeScript / Next.js</a><h2>設計と調査</h2><a href="patterns.html" aria-current="page">ユースケース別の設計</a><a href="composition.html">機能の分割と合成</a><a href="functional.html">関数型とUseCase</a><a href="research.html">論文と企業事例</a><a href="lab.html">実験・検証手順</a></nav></aside><article><h1 id="どのユースケースにどの設計を使うか">どのユースケースに、どの設計を使うか</h1><details class="toc"><summary>このページの目次</summary><nav><a href="#提示された10ケースと実装">提示された10ケースと実装</a><a href="#同じ予約を4方式で読む">同じ予約を4方式で読む</a><a href="#似ている設計手法の違い">似ている設計手法の違い</a><a href="#重すぎるdddを既存コードから軽くする">重すぎるDDDを既存コードから軽くする</a></nav></details>
+<p>例えば「注文を確定する」を起点にすると、設計上の問いは四つに分かれる。①どの変更を一緒に扱うか、②誰が業務ルールを守るか、③途中で失敗したらどこから再開するか、④どの単位を配備するか。Vertical Slice、DDD、Saga、Modular Monolithは、それぞれ異なる問いに答える。一つのAPIで併用できる。</p>
+<h2 id="提示された10ケースと実装">提示された10ケースと実装</h2>
+<table>
+<thead>
+<tr class="header">
+<th>ユースケース</th>
+<th>この教材で選ぶ設計・コード</th>
+<th>利点</th>
+<th>欠点・採用を見直す条件</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>単純なCRUD</td>
+<td>VSA＋Transaction Script。<a href="https://github.com/hjosugi/architecture/blob/main/python/api/catalog/notes.py">研修メモ</a></td>
+<td>入力、SQL、応答を一か所で読める。入力境界の検証を残して重複マッピングを省ける</td>
+<td>同じ判定が複数操作に出たら修正漏れが生じる。その判定を切り出す</td>
+</tr>
+<tr class="even">
+<td>一覧・検索API</td>
+<td>VSA＋SpringのJdbcClient。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/catalog/Notes.java">検索SQL</a></td>
+<td>必要な列を直接取得する。バインド変数、安定したslug順、カーソルをSQLで表現できる</td>
+<td>検索仕様とSQL方言に依存。部分一致の全走査は索引・データ量に応じて再検討する</td>
+</tr>
+<tr class="odd">
+<td>ダッシュボード</td>
+<td>VSA＋Query Projection。<a href="https://github.com/hjosugi/architecture/blob/main/python/api/reporting/projection.py">集計処理</a>・<a href="https://github.com/hjosugi/architecture/blob/main/typescript/app/dashboard/page.jsx">集計画面</a></td>
+<td>読みたい形に集計し、予約テーブルの構造から画面を独立させる</td>
+<td>未反映の期間がある。即時残席の判定には書き込み元を使う。再構築手順・重複排除も要る</td>
+</tr>
+<tr class="even">
+<td>複雑な注文管理</td>
+<td>VSA＋戦術的DDD。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/orders/internal/Order.java">Order</a></td>
+<td>割引の端数、取消可能な状態、支払済みの再処理を一か所で検証できる</td>
+<td>状態が少ない初期は型が増える。配送・明細履歴の全件まで集約に入れると読み取りとロックが膨らむ</td>
+</tr>
+<tr class="odd">
+<td>決済処理</td>
+<td>VSA＋DDD＋Hexagonal。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/orders/internal/Orders.java">注文の支払い</a></td>
+<td>決済先の仕様と注文の状態遷移を独立させる。応答不明を再現できる</td>
+<td>ポートを置いても二重課金は防げない。外部の冪等契約、照会または同一キーでの再送が要る</td>
+</tr>
+<tr class="even">
+<td>外部API連携</td>
+<td>Ports and Adapters。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/orders/internal/PaymentGateway.java">PaymentGateway</a>・<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/orders/internal/HttpPayments.java">HTTPアダプター</a></td>
+<td>タイムアウト、HTTP、外部の応答形式を端にまとめる。呼び出し元は業務結果を扱う</td>
+<td>形式変換と契約テストが増える。外部APIごとに失敗の意味と再試行可否を決める必要がある</td>
+</tr>
+<tr class="odd">
+<td>モジュール間通知</td>
+<td>Application Event。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/reporting/PaidOrders.java">一時的な観測リスナー</a></td>
+<td>発行側は受信者を列挙しなくてよい。追加の観測を容易に差し込める</td>
+<td>通常の同期リスナーは呼び出し時間と例外を共有する。ログは元TXのコミットより先に出ることがある</td>
+</tr>
+<tr class="even">
+<td>信頼性が必要なイベント</td>
+<td>同一アプリ内はEvent Publication Registry、予約集計はTransactional Outbox。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/notification/Confirmations.java">耐久リスナー</a>・<a href="https://github.com/hjosugi/architecture/blob/main/python/api/booking/storage.py">Outbox</a></td>
+<td>業務変更と配信意図を同じコミットに含め、未処理を発見できる</td>
+<td>再処理の重複、未処理件数、保存期間、順序を設計する。送信先の外部副作用には別の冪等性が必要</td>
+</tr>
+<tr class="odd">
+<td>大規模モノリス</td>
+<td>Package by Feature＋VSA＋Spring Modulith。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/checkout/package-info.java">依存宣言</a>・<a href="https://github.com/hjosugi/architecture/blob/main/java/src/test/java/designs/ModuleTest.java">構造検証</a></td>
+<td>単一配備・ローカル呼び出し・DBトランザクションを使いながら公開APIへの依存を検証できる</td>
+<td>同時リリースと障害範囲が残る。検証は生SQLで他機能のテーブルを読む違反まで自動検出しない</td>
+</tr>
+<tr class="even">
+<td>独立したデプロイが必要</td>
+<td>Microservices。<a href="https://github.com/hjosugi/architecture/blob/main/python/payment-provider/app.py">別プロセスの決済台帳</a></td>
+<td>別DB、別プロセスで、決済だけの停止・更新・復旧を試せる</td>
+<td>ネットワーク障害、互換性、タイムアウト、観測、運用担当が増える。教材では独立起動と障害を検証し、クラウドへの配備は対象外</td>
+</tr>
+</tbody>
+</table>
+<p>SpringのJdbcClientはパラメーター束縛や結果取得を提供するAPIで、VSAは変更のまとめ方を決める。Event Publication Registryはトランザクショナルリスナーごとの処理状況を記録する。一般のOutboxは、業務DBのイベント行を中継する設計で、受信者の完了確認は別途決める。<a href="https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/core/simple/JdbcClient.html">JdbcClient</a>・<a href="https://docs.spring.io/spring-modulith/reference/events.html">Spring Modulith Events</a>・<a href="https://microservices.io/patterns/data/transactional-outbox.html">Transactional Outbox</a></p>
+<h2 id="同じ予約を4方式で読む">同じ予約を4方式で読む</h2>
+<p>共通仕様は「1回の上限内で、残席を超えない数だけ予約する」。成功した受付番号の再送は、後続予約が入っても最初の残席を返す。入力の型、ロック、受付番号の記録、イベント記録は共通契約とし、業務判断の置き場所を比較できるようにした。</p>
+<table>
+<thead>
+<tr class="header">
+<th>実行モード</th>
+<th>業務判断の場所</th>
+<th>強み</th>
+<th>代価・変更時の違い</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>script</code></td>
+<td>操作単位の手続き。上限確認→条件付きUPDATE→受付保存。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/booking/internal/TransactionScript.java">Java</a>・<a href="https://github.com/hjosugi/architecture/blob/main/python/api/booking/transaction_script.py">Python</a></td>
+<td>SQLの更新件数で競合・残席不足を表現でき、処理順を追いやすい</td>
+<td>判定の一部はSQLに埋まり、検証に実DBが要る。別の入口でも同じ判定を複写するとずれる</td>
+</tr>
+<tr class="even">
+<td><code>lite</code></td>
+<td>業務名を使ったモジュールと小さな関数。具象ストアと関数を直接組み合わせる</td>
+<td>条件をDB抜きで試せる。集約、Factory、Repositoryの各階層を追加せずに済む</td>
+<td>引数・条件が増えると意味を取り違えやすい。文脈の文書化と命名はチームで続ける</td>
+</tr>
+<tr class="odd">
+<td><code>aggregate</code></td>
+<td>小さなWorkshopSlotが自分の残席を更新する</td>
+<td>「状態＋操作」を同じ型に閉じ込める。禁止遷移が増える注文管理に発展させやすい</td>
+<td>集約の大きさ、並行更新、永続化を決める必要がある。今回の2条件だけだと記述量が増える</td>
+</tr>
+<tr class="even">
+<td><code>functional</code></td>
+<td>GroupSizeを検証し、純粋なdecideがReservedまたはRefusedを返す</td>
+<td>拒否を値で表現でき、時刻・DB・HTTPなしで境界値を網羅できる。Javaのsealed型はswitchの分岐漏れをコンパイラが検出する</td>
+<td>型と失敗値を扱う変換が増える。関数を純粋に保っても並行更新はShellの責務として残る</td>
+</tr>
+</tbody>
+</table>
+<p>3種類のルールを同じファイルで見比べられる。4実装の共存は比較実験のためで、実製品では機能ごとに採用する1方式を残す。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/booking/internal/Rules.java">Javaのルール</a>・<a href="https://github.com/hjosugi/architecture/blob/main/python/api/booking/rules.py">Pythonのルール</a></p>
+<h2 id="似ている設計手法の違い">似ている設計手法の違い</h2>
+<table>
+<thead>
+<tr class="header">
+<th>手法</th>
+<th>設計時の問い</th>
+<th>実装・メリット</th>
+<th>デメリット・見分け方</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ユースケース駆動</td>
+<td>誰が何を達成し、何が起きると失敗か</td>
+<td>「最後の1席に2人が申し込む」を受入テストへ直結</td>
+<td>名詞のクラス図だけでは例外フローが消える。細かい画面操作まで仕様化すると変更が重い</td>
+</tr>
+<tr class="even">
+<td>Package by Feature / VSA</td>
+<td>何が一緒に変わるか</td>
+<td>研修案内と注文確定は別の変更単位。スライスの中にSQL、集約、外部ポートを選んで置ける</td>
+<td>フィーチャー単位のフォルダーだけでは依存方向を保証できない。似たスライスで同じ不変条件を複製しがち</td>
+</tr>
+<tr class="odd">
+<td>戦略的DDD / DDD-Lite</td>
+<td>業務用語がどの文脈で何を意味するか</td>
+<td>「支払承認」「注文確定」「通知済み」を別の状態として会話できる。軽量なCRUDにも適用できる</td>
+<td>境界の合意と保守に人の時間がかかる。本稿のDDD-Liteは戦略的概念を残し戦術的要素を選ぶ便宜上の呼称</td>
+</tr>
+<tr class="even">
+<td>戦術的DDD</td>
+<td>同じコミットで守る不変条件は何か</td>
+<td>Orderの割引・取消・状態遷移が一か所。集約には今回の整合性判断に必要な状態だけを読む</td>
+<td>関連する全データを集約に含めると過剰取得やロック競合。集約の不変条件とDB一意制約・排他は両方必要</td>
+</tr>
+<tr class="odd">
+<td>Clean Architecture</td>
+<td>内側の業務・ユースケースが何に依存するか</td>
+<td>ReserveSeatsやPythonのhandlerは内側のBookingPortに依存。HTTPやDBを起動せずにユースケースをテストできる</td>
+<td>各円を必ず別DTO・別クラスにすると追跡コストが増える。入力形式や業務の意味が違う境界で変換する</td>
+</tr>
+<tr class="even">
+<td>Hexagonal / Ports and Adapters</td>
+<td>外部からどう駆動し、どの外部能力を使うか</td>
+<td>HTTPとテストが同じユースケースを駆動し、決済ポートを外部HTTPが実装する</td>
+<td>薄いラッパーが増え得る。業務で観測できる契約を先に定義し、ベンダーの例外・型の漏出を防ぐ</td>
+</tr>
+<tr class="odd">
+<td>Functional Core, Imperative Shell</td>
+<td>判断をどこまで純粋にできるか</td>
+<td>decideに残席・上限・希望数を渡す。Shellがロック、永続化、応答変換を所有</td>
+<td>判断に必要なデータ取得が大きいとI/O境界が太る。全履歴を関数に渡す設計は再検討する</td>
+</tr>
+<tr class="even">
+<td>Functional DDD</td>
+<td>業務語・許された状態・失敗を型と関数でどう表すか</td>
+<td>GroupSize→配分→成功/拒否。HTTPコードは外で割り当てる</td>
+<td>モデリングと型変換の負担。Pythonは型ヒントだけで実行時の妥当性を保証しないため境界でも検証する</td>
+</tr>
+<tr class="odd">
+<td>軽量なCQRS / Query Projection</td>
+<td>更新時と参照時のモデルを分ける価値があるか</td>
+<td>残席の即時判定と後追い集計を別の契約にできる。追加のDBサーバーやEvent Sourcingは不要</td>
+<td>遅延・再構築・二重適用の設計が増える。単純な検索なら専用SQLだけで始められる</td>
+</tr>
+<tr class="even">
+<td>アーキテクチャの自動検証</td>
+<td>境界が崩れたことをいつ知るか</td>
+<td>Spring Modulith検証とPythonの静的importテストで、パッケージ構造を実行可能なルールにする</td>
+<td>動的import・リフレクション・SQL・データ所有は別の検査が必要。規約も仕様と一緒に更新する</td>
+</tr>
+</tbody>
+</table>
+<p>原典での重点は、Cleanがソース依存の方向、Hexagonalがアプリケーションと周囲の会話、Functional Coreが判断と副作用の配置にある。CleanとHexagonalは重なり、Functional DDDは業務の型・状態の表現を加える。<a href="https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html">Clean Architecture</a>・<a href="https://alistair.cockburn.us/hexagonal-architecture">Hexagonal Architecture</a>・<a href="https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell">Functional Core, Imperative Shell</a>・<a href="https://pragprog.com/titles/swdddf/domain-modeling-made-functional/">Domain Modeling Made Functional</a></p>
+<p>ユースケース記述はアクターの目的、基本フロー、代替フローを合意する方法。VSAはその変更をコードに並べる方法。Transaction Scriptは1操作の手続き化。これらは同じスライスに収まる。<a href="https://www.ivarjacobson.com/publications/use-case-foundation">Use-Case Foundation</a>・<a href="https://www.jimmybogard.com/vertical-slice-architecture/">Vertical Slice Architecture</a>・<a href="https://martinfowler.com/eaaCatalog/transactionScript.html">Transaction Script</a></p>
+<h2 id="重すぎるdddを既存コードから軽くする">重すぎるDDDを既存コードから軽くする</h2>
+<table>
+<thead>
+<tr class="header">
+<th>兆候</th>
+<th>次の変更で試すこと</th>
+<th>残す判断基準</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>HTTP DTO→サービスDTO→Repository DTOが同じ4フィールド</td>
+<td>案内メモ1件を縦に選び、公開HTTP契約と既存テストを固定し、同じ意味の中間型を外す</td>
+<td>外部公開フィールド制限、単位変換、権限境界の型は意味がある。DBエンティティをHTTPで丸ごと公開すると契約が広がる</td>
+</tr>
+<tr class="even">
+<td>RepositoryがORMメソッドを転送するだけ</td>
+<td>一覧ではJdbcClient/SQLをスライスに直置きする</td>
+<td>決済やロック付き予約のように、呼び出す意味・副作用・失敗契約がある境界は残す</td>
+</tr>
+<tr class="odd">
+<td>集約ロードにJOINや子の全件取得が増える</td>
+<td>「この操作で同時に守る条件」を一文で書き、必要な行だけをロックする。商品説明や通知履歴は参照へ回す</td>
+<td>複数行にまたがる制約が実在するなら、同一TX・制約・再試行を先に設計する</td>
+</tr>
+<tr class="even">
+<td>すべての書き込みがイベントを発行する</td>
+<td>受信者、処理を失った場合の影響、再送責任を特定する。単純編集は直接保存する</td>
+<td>送信が必須なら業務データと配信意図を同時に永続化する</td>
+</tr>
+<tr class="odd">
+<td>「何割にDDDを使うか」で止まる</td>
+<td>変更履歴、障害例、待ち時間、同じ規則の重複箇所を数えて機能単位で決める</td>
+<td>掲載研究から「コアは10〜20%」という一律の割合は導けない。各境界で得られる利益と負担を記録する</td>
+</tr>
+</tbody>
+</table>
+<p>巨大集約の縮小では、集約をまたぐ即時整合性の要求自体も業務担当者に確認する。単純なCRUDにも言葉の統一やデータの所有者を決める価値がある。<a href="https://www.dddcommunity.org/library/vernon_2011/">Effective Aggregate Design</a>・<a href="https://martinfowler.com/bliki/BoundedContext.html">Bounded Context</a></p>
+<p class="source"><a href="https://github.com/hjosugi/architecture/blob/main/docs/choices.md">GitHubでこの原稿を開く ↗</a></p></article></main>
+<footer><div><a href="index.html">アプリケーション設計ノート</a><span>調査日 2026年11月29日</span><a href="https://github.com/hjosugi/architecture">ソースコード ↗</a></div></footer></body></html>

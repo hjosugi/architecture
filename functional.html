@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>関数型とUseCase｜アプリケーション設計ノート</title><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ移動</a>
+<header class="mast"><div><a class="brand" href="index.html">アプリケーション設計ノート</a>
+<nav aria-label="主要ナビゲーション"><a href="research.html">論文・企業事例</a><a href="https://github.com/hjosugi/architecture">GitHub ↗</a></nav></div></header>
+<main id="main" class="reader"><aside><nav class="sections" aria-label="ガイド一覧"><h2>言語別の実装</h2><a href="java.html">Java / Spring</a><a href="python.html">Python / FastAPI</a><a href="nextjs.html">TypeScript / Next.js</a><h2>設計と調査</h2><a href="patterns.html">ユースケース別の設計</a><a href="composition.html">機能の分割と合成</a><a href="functional.html" aria-current="page">関数型とUseCase</a><a href="research.html">論文と企業事例</a><a href="lab.html">実験・検証手順</a></nav></aside><article><h1 id="mockが増えたときの設計と次に試す手法">Mockが増えたときの設計と、次に試す手法</h1><details class="toc"><summary>このページの目次</summary><nav><a href="#どこまで分けると何が楽になるか">どこまで分けると、何が楽になるか</a><a href="#1001円の注文で何を保証するか">1,001円の注文で何を保証するか</a><a href="#関数型の道具をどう読むか">関数型の道具をどう読むか</a><a href="#既存手法と20252026年の進展">既存手法と2025〜2026年の進展</a><a href="#追加で試すならモデルベースのapiテスト">追加で試すならモデルベースのAPIテスト</a></nav></details>
+<p>注文取消のテストで「メールの送り先」「決済APIの返答」「現在時刻」「在庫」を毎回設定しているのに、知りたいのは返金額だけ、という場面を考える。まず注文時刻・評価時刻・注文額・発送状態で答えを出せる関数を抜き出す。DBを挟む順序や再送が残るなら、その取消だけをUseCaseとして独立させる。入力が同じでも外の状態で答えが変わる権限・残席・為替などは、読み取る時点と整合性も決める必要がある。<a href="https://testing.googleblog.com/2025/10/simplify-your-code-functional-core.html?hl=fr_CA">Google Testing Blog、2025年10月20日</a>・<a href="https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell">Gary BernhardtのFCIS</a>・<a href="https://www.jimmybogard.com/vertical-slice-architecture/">Jimmy BogardのVertical Slice Architecture</a></p>
+<h2 id="どこまで分けると何が楽になるか">どこまで分けると、何が楽になるか</h2>
+<table>
+<thead>
+<tr class="header">
+<th>観察した問題</th>
+<th>最初に変える箇所</th>
+<th>別に必要な確認</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>説明文のCRUDに、内容が同じDTOとServiceが何段もある</td>
+<td>HTTP境界で検証した値を小さなSQL処理へ渡す</td>
+<td>文字数、欠損、DB制約、HTTP形式</td>
+</tr>
+<tr class="even">
+<td>金額ルールを一つ追加するだけでMockを五つ準備する</td>
+<td>値と時刻を受け取るPolicyを抽出する。単純な呼び出し元なら既存Serviceのままでよい</td>
+<td>読み取った値が更新まで有効か。ロック、バージョン条件、ロールバック</td>
+</tr>
+<tr class="odd">
+<td>取消だけが台帳を更新し、再送時に元の金額を返す</td>
+<td>この機能だけ <code>CancelTicketOrder</code> / <code>cancel_order</code> を置く</td>
+<td>同一注文への競合、エラー、応答を失った後の再送</td>
+</tr>
+<tr class="even">
+<td>注文確定が在庫・決済・配送を横断する</td>
+<td>checkoutが手順と進捗を所有し、各モジュールの公開APIを呼ぶ</td>
+<td>決済不明時の引当保持、確定否決時の補償、通知の重複排除</td>
+</tr>
+<tr class="odd">
+<td>送信先が外部サービスで障害を再現しにくい</td>
+<td>課金という業務操作に狭いPortを置く</td>
+<td>契約とタイムアウトを別プロセスのアダプターで試験する</td>
+</tr>
+</tbody>
+</table>
+<p>UseCaseは利用者の目的を表す名前。Serviceは公開窓口や技術的な調整に使える。各操作へ機械的に両方を置くと修正ファイルだけが増える。Javaのインターフェースは <code>PaymentGateway</code>、実装は <code>HttpPayments</code> のように契約と技術の差を名前に出せる。Pythonは関数やProtocol、TypeScriptは型や関数のシグネチャで同じ境界を表せる。</p>
+<p><code>common</code>、<code>util</code>、<code>config</code>に移す判断にも業務上の所有者が使える。返金丸めは取消、発送予定の組み立ては配送に置く。DB接続・アプリの組み立ては起動時の構成に置く。同じ式が二つあっても将来別の理由で変更されるなら分ける。両文脈が互換性を共同管理する小さな型だけをShared Kernelの候補にする。</p>
+<h2 id="1001円の注文で何を保証するか">1,001円の注文で何を保証するか</h2>
+<table>
+<thead>
+<tr class="header">
+<th>与えられた状態</th>
+<th>初回の応答</th>
+<th>再送・失敗時の扱い</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>未発送、注文後24時間未満</td>
+<td>1,001円のクレジット</td>
+<td>翌日の再送でも保存した1,001円</td>
+</tr>
+<tr class="even">
+<td>未発送、ちょうど24時間以降</td>
+<td>80%を円未満切り捨てで800円</td>
+<td>同じ注文IDの同時再送も同じ台帳行を参照</td>
+</tr>
+<tr class="odd">
+<td>発送済み</td>
+<td>HTTP 409 / <code>already_shipped</code></td>
+<td>台帳への追記は0件</td>
+</tr>
+<tr class="even">
+<td>存在しない注文</td>
+<td>HTTP 404 / <code>unknown_order</code></td>
+<td>IDが存在しない限り同じ結果</td>
+</tr>
+<tr class="odd">
+<td>記帳した後、注文更新前にDB例外</td>
+<td>未コミット変更をロールバック</td>
+<td>再送で計1件。Pythonの障害注入で残高側も検査</td>
+</tr>
+</tbody>
+</table>
+<p>返金額はすべてJPYの整数。24時間は注文時刻からの経過時間で、営業日の区切りは使わない。ここでの返金は自社ストアクレジット。同じDBで確定できる。カード会社の処理を組み込む場合、先方の記帳後に応答が失われるので、返金依頼額と安定した返金キーを先に保存し、同じ依頼を照会・再送する必要がある。受領確認前に返金済みを表示するのは誤りになる。<a href="java.html">Java</a>・<a href="python.html">Python</a>・<a href="nextjs.html">Next.js</a>・<a href="https://docs.stripe.com/api/idempotent_requests">決済APIの冪等性の例</a></p>
+<h2 id="関数型の道具をどう読むか">関数型の道具をどう読むか</h2>
+<table>
+<thead>
+<tr class="header">
+<th>道具</th>
+<th>この教材での読み方</th>
+<th>利点と負担</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>不変データ・純粋関数・関数合成</td>
+<td>決定に必要な値を引数にする。値引き→税計算のように順序に意味があれば、短い関数を並べて仕様にする</td>
+<td>入出力だけで検査できる。金額の型・順序・丸め単位を先に決める</td>
+</tr>
+<tr class="even">
+<td>ADT・Result・Railway Oriented Programming</td>
+<td><code>Approve / Reject / AlreadyCancelled</code>を値にする。最初の拒否で終了する入力処理にResultの合成が向く</td>
+<td>想定した拒否を明示できる。I/O障害まで業務上の拒否にまとめると再試行可否を失う。<a href="https://fsharpforfunandprofit.com/rop/">ROP</a></td>
+</tr>
+<tr class="odd">
+<td>高階関数・Dependency Rejection</td>
+<td>規則ごとにPortを作る前に、読み取った時刻や状態を渡せるかを見る。4種類の予約戦略は関数の引数として選べる</td>
+<td>差し替えが狭く済む。ロックの外で古い状態を読めば判断の正しさは保証できない。<a href="https://blog.ploeh.dk/2017/02/02/dependency-rejection/">原典</a></td>
+</tr>
+<tr class="even">
+<td>Decider・Reducer</td>
+<td><code>decide(state, command)</code>で許可・拒否またはイベントを決める。イベント駆動にする場合は <code>evolve(state, event)</code>で次の値を返す</td>
+<td>変更可能な状態を限定できる。イベント履歴から復元するには順序とスキーマ互換性が別途必要。本教材の取消は判断＋現在状態を保存する</td>
+</tr>
+<tr class="odd">
+<td>宣言的な処理</td>
+<td>一覧検索・集計はSQLで条件と投影を表す</td>
+<td>DBが実行計画を選べる。索引や読み出し件数は実測する</td>
+</tr>
+</tbody>
+</table>
+<h2 id="既存手法と20252026年の進展">既存手法と2025〜2026年の進展</h2>
+<p>下表は適用条件の違いを比べるためのもの。年月のある資料は公表年を示し、古くからある考え方は原典または現行仕様に結び付けた。「実装」は教材で動く範囲、「応用」は取り入れるときに増える責務を示す。</p>
+<table>
+<thead>
+<tr class="header">
+<th>手法</th>
+<th>どこで効くか</th>
+<th>メリット</th>
+<th>デメリット・教材との関係</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Data-Oriented Programming</td>
+<td>Javaで状態と判断結果をrecord・sealed型にする</td>
+<td>新しい状態に未対応のswitchを見つけやすい</td>
+<td>可変要素は別途扱う。CPUキャッシュ向けのメモリ配置とは目的が違う。実装はJDK 21。2026年のcarrier構想は言語設計案として扱う。<a href="https://inside.java/2026/01/27/beyond-records/">Inside Java</a></td>
+</tr>
+<tr class="even">
+<td>Parse, Don’t Validate</td>
+<td>未知の入力を入口で一度解釈</td>
+<td>後段は検証を通過した値を扱える</td>
+<td>時間で変わる在庫・権限は再確認が要る。実装例はNext.jsのレシート解析。<a href="https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/">原典</a></td>
+</tr>
+<tr class="odd">
+<td>Dependency Rejection</td>
+<td>現在時刻をPolicyの引数にする</td>
+<td>ClockのMockを使わず24時間ちょうどを試せる</td>
+<td>DB競合の解決はShellに残る。両バックエンドで実装。<a href="https://blog.ploeh.dk/2017/02/02/dependency-rejection/">原典</a></td>
+</tr>
+<tr class="even">
+<td>Locality of Behavior</td>
+<td>ある変更で読み書きするコードを近くに置く</td>
+<td>取消のUI・Action・結果型を一緒に読める</td>
+<td>他機能と共通の不変条件を複製しやすい。実装はNext.js取消スライス。<a href="https://htmx.org/essays/locality-of-behaviour/">htmx</a></td>
+</tr>
+<tr class="odd">
+<td>Architecture Fitness Functions</td>
+<td>禁止した依存が増えたらビルドを落とす</td>
+<td>境界が継続検証できる</td>
+<td>型依存だけでは生SQLの越境を見逃す。JavaのModulithとPythonのimport検査を実行。<a href="https://docs.spring.io/spring-modulith/reference/verification.html">公式ガイド</a></td>
+</tr>
+<tr class="even">
+<td>Functional Domain Modeling / FDDD</td>
+<td>許可された入力・結果・業務手順を型と関数にする</td>
+<td>拒否可能な工程が表に出る</td>
+<td>小さなCRUDでは型間変換が増える。取消の結果型と予約の入力型が実装例。<a href="https://pragprog.com/titles/swdddf/domain-modeling-made-functional/">Wlaschin、2018</a></td>
+</tr>
+<tr class="odd">
+<td>Sans-I/O</td>
+<td>プロトコルが受けたバイト列から応答やイベントを求める</td>
+<td>socket・時刻と切り離して分割到着等をテストできる</td>
+<td>バッファや揮発状態をShellで管理する。HTTPをフレームワークに任せるこのAPIでは応用候補。<a href="https://sans-io.readthedocs.io/">Sans-I/O</a></td>
+</tr>
+<tr class="even">
+<td>Dataflow</td>
+<td>大量のイベントを変換・集計するパイプライン</td>
+<td>窓・集計・実行順の意図を表せる</td>
+<td>遅延到着、再送、順序の定義が必要。既存の予約投影が小さな題材。Beamは大きくなったときの候補。<a href="https://beam.apache.org/documentation/programming-guide/">Apache Beam</a></td>
+</tr>
+<tr class="odd">
+<td>Effect System</td>
+<td>成功値・失敗型・実行に必要な環境を型で追う</td>
+<td>非同期処理を合成するときに依存と失敗が見える</td>
+<td>実行系とチームの習熟が必要。今回のNext.jsは取消のunionで十分。Effectは比較対象。<a href="https://effect.website/docs/getting-started/the-effect-type/">Effect</a></td>
+</tr>
+<tr class="even">
+<td>Durable Execution</td>
+<td>外部処理にまたがるフローの途中から再開する</td>
+<td>再起動時に未完了の操作を特定できる</td>
+<td>個々の課金やメールには重複排除が要る。教材では明示的な進捗表を実装。Netflixはクラウド運用にTemporalを採用。<a href="https://netflixtechblog.com/how-temporal-powers-reliable-cloud-operations-at-netflix-73c69ccb5953">Netflix</a>・<a href="https://www.vldb.org/cidrdb/2026/consistency-and-correctness-in-data-oriented-workflow-systems.html">CIDR 2026</a></td>
+</tr>
+<tr class="odd">
+<td>Deterministic Simulation Testing</td>
+<td>時刻・通信・スケジューリングを制御し、障害の発生順を再現する</td>
+<td>同じ失敗を同じ履歴でデバッグできる</td>
+<td>シミュレーターと実機の差を評価する。教材はSQLiteの操作列と実プロセスへの障害注入を実行。FoundationDBはシステム全体のシミュレーションの事例。<a href="https://www.foundationdb.org/files/fdb-paper.pdf">FoundationDB論文</a></td>
+</tr>
+<tr class="even">
+<td>Statecharts</td>
+<td>支払い・発送など複数の状態や階層を持つ長いフロー</td>
+<td>許されるイベントと到達状態を図で点検できる</td>
+<td>状態の積と永続化の互換性が課題。checkoutは単純な状態機械で、階層・並行領域が必要ならStatechartsが候補。<a href="https://www.w3.org/TR/scxml/">W3C SCXML</a></td>
+</tr>
+<tr class="odd">
+<td>Specification by Example</td>
+<td>仕様合意を業務で使う金額・状態・期待結果で表す</td>
+<td>QA・開発・業務担当が同じ反例を読める</td>
+<td>例が期待値の丸写しになると漏れが残る。共通HTTPシナリオを両言語に実行。<a href="https://cucumber.io/docs/gherkin/reference/">Gherkin</a></td>
+</tr>
+<tr class="even">
+<td>Spec-Driven Development</td>
+<td>仕様・受入条件を先に版管理して実装につなぐ</td>
+<td>大きい変更で目的と影響を追える</td>
+<td>仕様を更新するコストがある。小さな変更は受入例1件で足りる。GitHub Spec Kitはツールの一例。<a href="https://github.com/github/spec-kit">公式リポジトリ</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="追加で試すならモデルベースのapiテスト">追加で試すならモデルベースのAPIテスト</h2>
+<p>「同じ注文への返金は最大1回」「完了した要求の再送は当初の金額を返す」を参照モデルにする。ICST 2026のIcePickはTLA+・TLCでモデルの到達状態を探索し、Glacierの実行可能な契約でAPIの応答を検査した。評価はEvoMasterベンチマーク上であり、モデルの範囲・状態数が実務のコストを左右する。この教材ではPython標準ライブラリで54個の短い操作履歴を全列挙し、実SQLiteとの不一致を検出する。正式なモデル検査と比べる出発点になる。<a href="https://conf.researchr.org/details/icst-2026/icst-2026-research/43/Systematic-API-Testing-Through-Model-Checking-and-Executable-Contracts">ICSTの発表</a>・<a href="https://github.com/hjosugi/architecture/blob/main/python/api/tests/test_cancellation_sequences.py">実行できるテスト</a></p>
+<p class="source"><a href="https://github.com/hjosugi/architecture/blob/main/docs/functional.md">GitHubでこの原稿を開く ↗</a></p></article></main>
+<footer><div><a href="index.html">アプリケーション設計ノート</a><span>調査日 2026年11月29日</span><a href="https://github.com/hjosugi/architecture">ソースコード ↗</a></div></footer></body></html>

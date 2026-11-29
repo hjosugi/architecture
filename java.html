@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Java / Spring｜アプリケーション設計ノート</title><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ移動</a>
+<header class="mast"><div><a class="brand" href="index.html">アプリケーション設計ノート</a>
+<nav aria-label="主要ナビゲーション"><a href="research.html">論文・企業事例</a><a href="https://github.com/hjosugi/architecture">GitHub ↗</a></nav></div></header>
+<main id="main" class="reader"><aside><nav class="sections" aria-label="ガイド一覧"><h2>言語別の実装</h2><a href="java.html" aria-current="page">Java / Spring</a><a href="python.html">Python / FastAPI</a><a href="nextjs.html">TypeScript / Next.js</a><h2>設計と調査</h2><a href="patterns.html">ユースケース別の設計</a><a href="composition.html">機能の分割と合成</a><a href="functional.html">関数型とUseCase</a><a href="research.html">論文と企業事例</a><a href="lab.html">実験・検証手順</a></nav></aside><article><h1 id="java--springで設計する">Java / Springで設計する</h1><details class="toc"><summary>このページの目次</summary><nav><a href="#同じリポジトリに異なる構成を置く">同じリポジトリに異なる構成を置く</a><a href="#取消だけをusecaseにする">取消だけをUseCaseにする</a><a href="#再現する">再現する</a></nav></details>
+<p>案内文を編集するだけなら、HTTP入力とSQLが並んでいる方が変更箇所を見つけやすい。一方、既払い注文の取消には「発送後は拒否」「24時間で返金率が変わる」「再送しても同額」という別々の仕様がある。この例では取消だけが専用のUseCaseを持つ。</p>
+<h2 id="同じリポジトリに異なる構成を置く">同じリポジトリに異なる構成を置く</h2>
+<table>
+<thead>
+<tr class="header">
+<th>業務</th>
+<th>Javaの入口</th>
+<th>この形にした理由と代価</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>案内文の編集・検索</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/catalog/Notes.java">Notes.java</a></td>
+<td>小さなTransaction ScriptをJdbcClientで書く。SQLやルーティングを変えたら実DBを通して確かめる</td>
+</tr>
+<tr class="even">
+<td>予約の確定</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/booking/internal/ReserveSeats.java">ReserveSeats.java</a>・<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/booking/internal/Rules.java">Rules.java</a></td>
+<td>同じHTTPで手続き・小さな規則・集約・FCISを比較できる。関数の正しさと残席の同時更新は別々に試験する</td>
+</tr>
+<tr class="odd">
+<td>既払いの教材注文を取り消す</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/tickets/cancel/CancelTicketOrder.java">CancelTicketOrder.java</a>・<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/tickets/cancel/CancellationPolicy.java">CancellationPolicy.java</a></td>
+<td>一つの取引の判断と台帳更新を分ける。呼び出し元は注文IDだけを渡す</td>
+</tr>
+<tr class="even">
+<td>外部決済を含む注文確定</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/checkout/CheckoutProcess.java">CheckoutProcess.java</a>・<a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/orders/internal/PaymentGateway.java">PaymentGateway.java</a></td>
+<td>進捗と決済キーが再開に必要になる。タイムアウトを即時否決にすると課金済みの注文が失われる</td>
+</tr>
+<tr class="odd">
+<td>モジュール境界</td>
+<td><a href="https://github.com/hjosugi/architecture/blob/main/java/src/main/java/designs/checkout/package-info.java">package-info.java</a>・<a href="https://github.com/hjosugi/architecture/blob/main/java/src/test/java/designs/ModuleTest.java">ModuleTest.java</a></td>
+<td>Spring Modulithで許可した型依存をビルド時に検証する。SQLの所有者は別途レビューする</td>
+</tr>
+</tbody>
+</table>
+<h2 id="取消だけをusecaseにする">取消だけをUseCaseにする</h2>
+<p>HTTPからの経路は <code>TicketCancellationHttp → CancelTicketOrder.execute(id) → CancellationPolicy.decide(order, now)</code>。公開Facadeを追加するのは、他機能に安定した入口を提供する必要が出たときでよい。今回の3クラスは同じJavaパッケージにあり、他モジュールに公開する型はない。</p>
+<p><code>Order</code>は状態・注文額・注文時刻を持つrecord。結果はsealed interfaceで <code>Approve(refundYen)</code>、<code>Reject(reason)</code>、<code>AlreadyCancelled</code>のいずれかを返す。列挙済みの状態に対するswitchにはdefaultを置かず、状態を増やしたときに不足する処理をコンパイルで見つける。recordが提供する不変性は浅いので、可変コレクションを持つ場合は防御的コピーが要る。<a href="https://docs.oracle.com/en/java/javase/21/language/pattern-matching-switch-expressions-and-statements.html">JDK 21のパターンマッチ</a>・<a href="https://inside.java/2026/01/27/beyond-records/">2026年のProject Amber設計ノート紹介</a></p>
+<table>
+<thead>
+<tr class="header">
+<th>状況</th>
+<th>処理とテスト</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1,001円の未発送注文、24時間に1ナノ秒足りない</td>
+<td>全額1,001円。recordとInstantを直接作ってJUnitで比較する</td>
+</tr>
+<tr class="even">
+<td>ちょうど24時間 / 1円の注文</td>
+<td>80%を1円単位で切り捨て、800円 / 0円。掛け算はlongで行う</td>
+</tr>
+<tr class="odd">
+<td>発送済み / 注文より前の評価時刻</td>
+<td>理由を持つ拒否。台帳を更新しない</td>
+</tr>
+<tr class="even">
+<td>取消済み、日をまたいで再送</td>
+<td>UseCaseが最初の台帳行から金額を復元。再計算すると24時間を越えた際に金額が変わる</td>
+</tr>
+</tbody>
+</table>
+<p>教材の返金方法はストアクレジット。注文行を <code>FOR UPDATE</code> でロックし、台帳挿入と取消済みへの更新を同じローカルトランザクションで行う。二重付与は台帳の注文ID主キーでも防ぐ。カード会社への返金なら外部処理の結果不明が起こるので、別DBを持つcheckoutの再送実験を併読すると違いが分かる。<a href="https://github.com/hjosugi/architecture/blob/main/java/src/test/java/designs/tickets/cancel/CancellationPolicyTest.java">純粋なJUnitテスト</a>・<a href="https://github.com/hjosugi/architecture/blob/main/qa/checkout_recovery.py">外部決済の再開テスト</a></p>
+<h2 id="再現する">再現する</h2>
+<p>リポジトリルートでJDK 21とMavenを使う。1行目は単体・統合・境界の検査、2行目はH2を使った実APIの検査である。</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mvn</span> <span class="at">-f</span> java/pom.xml package</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> qa/verify.py java</span></code></pre></div>
+<p>手動で試す場合は <code>java -jar java/target/designs-1.0.0.jar</code> で起動し、別端末で次を実行する。新規DBの <code>late</code> は25時間経過した1,001円の注文で、2回実行しても返金額は800円。</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-X</span> POST http://127.0.0.1:8080/ticket-orders/late/cancel</span></code></pre></div>
+<p class="source"><a href="https://github.com/hjosugi/architecture/blob/main/java/README.md">GitHubでこの原稿を開く ↗</a></p></article></main>
+<footer><div><a href="index.html">アプリケーション設計ノート</a><span>調査日 2026年11月29日</span><a href="https://github.com/hjosugi/architecture">ソースコード ↗</a></div></footer></body></html>
